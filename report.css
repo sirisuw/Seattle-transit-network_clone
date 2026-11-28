@@ -1,0 +1,179 @@
+/* Report styling for the Seattle transit network analysis.
+   Colour tokens match the palettes used in the figures. */
+
+:root {
+  --ink: #0F2430;
+  --ink2: #33525F;
+  --muted: #7B919C;
+  --teal: #1F7A8C;
+  --coral: #D9614C;
+  --sand: #E0A93B;
+  --rule: #E3EBEE;
+  --wash: #F7FAFB;
+}
+
+body {
+  font-family: "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink2);
+  font-size: 16.5px;
+  line-height: 1.68;
+  max-width: 860px;
+}
+
+h1, h2, h3, h4 { color: var(--ink); font-weight: 700; }
+
+h1.title {
+  font-size: 2.75rem;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  border: none;
+  margin-bottom: 0.2rem;
+}
+
+h1.title + h4.author { color: var(--muted); font-weight: 500; font-size: 1rem; }
+h4.date { color: var(--muted); font-weight: 400; font-size: 0.92rem; }
+
+h1 {
+  font-size: 1.85rem;
+  letter-spacing: -0.01em;
+  margin-top: 3rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 2px solid var(--rule);
+}
+
+h2 {
+  font-size: 1.32rem;
+  margin-top: 2.2rem;
+  margin-bottom: 0.4rem;
+}
+
+h3 { font-size: 1.1rem; margin-top: 1.5rem; }
+
+p { margin-bottom: 1rem; }
+
+a { color: var(--teal); text-decoration: none; border-bottom: 1px solid rgba(31,122,140,.28); }
+a:hover { color: var(--coral); border-bottom-color: rgba(217,97,76,.4); }
+
+/* ---- pulled-out statistics ---- */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 1.8rem 0 2rem;
+}
+
+.card {
+  background: var(--wash);
+  border-left: 3px solid var(--teal);
+  padding: 14px 16px 12px;
+  border-radius: 2px;
+}
+
+.card .n {
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.card .l {
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  margin-top: 5px;
+  line-height: 1.35;
+}
+
+@media (max-width: 780px) {
+  .cards { grid-template-columns: repeat(2, 1fr); }
+}
+
+.lede { font-size: 1.16rem; color: var(--ink); margin-top: 1.6rem; }
+
+/* ---- findings and asides ---- */
+blockquote {
+  border-left: 3px solid var(--coral);
+  background: #FDF6F4;
+  padding: 0.85rem 1.1rem;
+  margin: 1.4rem 0;
+  font-size: 0.96rem;
+  color: var(--ink2);
+}
+blockquote p:last-child { margin-bottom: 0; }
+
+strong { color: var(--ink); }
+
+/* ---- tables ---- */
+table {
+  font-size: 0.92rem;
+  border-collapse: collapse;
+  margin: 1.2rem 0 1.6rem;
+  width: 100%;
+}
+thead th {
+  border-bottom: 2px solid var(--ink);
+  color: var(--ink);
+  font-weight: 600;
+  padding: 0.5rem 0.6rem;
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+}
+tbody td {
+  border-bottom: 1px solid var(--rule);
+  padding: 0.45rem 0.6rem;
+  font-variant-numeric: tabular-nums;
+}
+tbody tr:hover { background: var(--wash); }
+
+/* ---- figures ---- */
+.figure { margin: 1.8rem 0 2rem; }
+.figure img { max-width: 100%; height: auto; }
+
+.caption {
+  font-size: 0.85rem;
+  color: var(--muted);
+  line-height: 1.55;
+  margin-top: 0.6rem;
+  max-width: 92%;
+}
+.caption:empty { display: none; }
+
+/* ---- code ---- */
+pre {
+  background: #0F2430;
+  border: none;
+  border-radius: 3px;
+  padding: 0.85rem 1rem;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+pre code { color: #DCE7EC; background: transparent; }
+code {
+  background: #EDF3F5;
+  color: #17505C;
+  padding: 0.1em 0.34em;
+  border-radius: 2px;
+  font-size: 0.88em;
+}
+pre code span { background: transparent; }
+
+/* ---- floating TOC ---- */
+#TOC {
+  font-size: 0.86rem;
+  border-left: 1px solid var(--rule);
+}
+#TOC a { border: none; color: var(--ink2); }
+#TOC a:hover { color: var(--coral); }
+#TOC ul { list-style: none; padding-left: 0.9rem; }
+#TOC > ul { padding-left: 0; }
+#TOC .active > a { color: var(--coral); font-weight: 600; }
+
+hr { border-top: 1px solid var(--rule); }
+
+.audit-ok {
+  font-size: 0.9rem;
+  color: var(--teal);
+  font-weight: 600;
+}

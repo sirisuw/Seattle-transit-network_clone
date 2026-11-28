@@ -1,47 +1,52 @@
 # How Resilient Is Seattle's Transit Network?
 
-A network analysis of the King County Metro GTFS schedule feed. Each stop is a
-node, and two stops are tied when a vehicle serves them back to back on a trip.
-The project measures the network's structure (degree, clustering, components,
-path lengths), ranks stops by betweenness centrality, and tests how the network
-breaks when stops are removed at random, by highest degree, and by highest
-betweenness.
+A reproducible network analysis of King County Metro's GTFS schedule feed. Stops
+are vertices; a tie joins two stops served consecutively on a trip. The report
+measures network structure and tests static stop-removal strategies.
 
-**Live page:** https://sirisuw.github.io/Seattle-transit-network_clone/
+**Live report:** https://sirisuw.github.io/Seattle-transit-network_clone/
 
-## Main findings
+## Current findings
 
-- The SR 520 floating bridge corridor is the biggest chokepoint. All five of the
-  highest-betweenness stops are on it.
-- Removing the highest-degree stops fragments the network fastest. At 5% of stops
-  removed, the largest connected piece falls from 99.5% to about 42% of stops.
-  Betweenness-targeted removal halves it at about 14% removed, and random removal
-  at about 17%.
+- The five highest-betweenness stops are on the SR 520 floating bridge corridor.
+- Removing the highest-degree 4% of stops leaves 35.2% of the original stops in
+  the largest connected component. At 5% removed, the network has 277 components
+  and the largest contains 30.7% of the original stops.
+- The largest component falls below half at 4% removed by degree, 12% by
+  betweenness, and 14% under the mean of 100 random-removal trials.
+
+The report describes the model's limits, including its undirected and unweighted
+links, its fixed target rankings, and the lack of service frequency or passenger
+journey data.
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `index.html` | The knitted report (this is the page that GitHub Pages serves) |
-| `index.Rmd` | The R Markdown source for the report |
-| `nodes.csv` | 6,271 stops: id, name, x, y, degree, betweenness |
-| `edges.csv` | 7,025 ties: from, to |
+| `index.html` | Rendered report served by GitHub Pages |
+| `index.Rmd` | R Markdown source for the report |
+| `build_data.R` | Rebuilds the network CSVs from a GTFS ZIP |
+| `feed_metadata.csv` | Feed version, dates, route count, and trip count |
+| `report.css` | Report styles |
+| `nodes.csv` | 6,268 stops: id, name, coordinates, degree, betweenness |
+| `edges.csv` | 7,022 unique undirected ties |
 
-## Run it yourself
+## Rebuild the report
 
-1. Keep `index.Rmd`, `nodes.csv` and `edges.csv` in the same folder.
-2. Install the packages: `readr`, `dplyr`, `tidyr`, `tibble`, `knitr`, `igraph`,
-   `ggraph`, `ggplot2`, `rmarkdown`.
-3. Open `index.Rmd` in RStudio and click Knit, or run
-   `rmarkdown::render("index.Rmd")`. It takes about a minute.
+Use the supplied King County Metro GTFS feed FAL26-161.6 (service November 23,
+2026 to March 26, 2027). From this folder, run:
 
-## Data
+```sh
+Rscript build_data.R path/to/google_transit.zip
+Rscript -e 'rmarkdown::render("index.Rmd")'
+```
 
-King County Metro GTFS feed, version FAL26-161.5 (service October 29, 2026 to
-March 26, 2027), downloaded November 18, 2026 from
-https://metro.kingcounty.gov/GTFS/google_transit.zip
+The report needs `readr`, `dplyr`, `tidyr`, `tibble`, `knitr`, `igraph`,
+`ggplot2`, `ggrepel`, `scales`, and `rmarkdown`. The source feed contains 142
+routes and 31,454 trips. The R Markdown parameters fix the random seed, use 100
+random-removal trials, and sample 300 stop pairs for the trip proxy.
 
-Transit scheduling, geographic, and real-time data provided by permission of
-King County.
+## Data credit
 
-Analysis in R with igraph and ggraph.
+King County Metro GTFS feed, version FAL26-161.6. Transit scheduling,
+geographic, and real-time data provided by permission of King County.
