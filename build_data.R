@@ -17,7 +17,7 @@ read_gtfs <- function(path) read_csv(unz(feed, path), show_col_types = FALSE,
                                      name_repair = "minimal")
 
 stops <- read_gtfs("stops.txt") %>%
-  transmute(id = as.character(stop_id), name = stop_name,
+  transmute(id = as.character(stop_id), stop_name,
             x = as.numeric(stop_lon), y = as.numeric(stop_lat))
 stop_times <- read_gtfs("stop_times.txt") %>%
   transmute(trip_id = as.character(trip_id),
@@ -38,8 +38,14 @@ g <- graph_from_data_frame(edges, vertices = stops, directed = FALSE)
 stop_degree <- degree(g)
 stop_betweenness <- betweenness(g, directed = FALSE, normalized = TRUE)
 nodes <- stops %>%
-  mutate(degree = as.integer(stop_degree[match(id, names(stop_degree))]),
-         betweenness = as.numeric(stop_betweenness[match(id, names(stop_betweenness))]))
+  mutate(name = stop_name,
+         degree = as.integer(stop_degree[match(id, names(stop_degree))]),
+         betweenness = as.numeric(stop_betweenness[match(id, names(stop_betweenness))])) %>%
+  select(id, name, x, y, degree, betweenness)
+
+if (anyNA(nodes$degree) || anyNA(nodes$betweenness)) {
+  stop("Could not match every precomputed metric to a stop id.")
+}
 
 write_csv(nodes, "nodes.csv")
 write_csv(edges, "edges.csv")

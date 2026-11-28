@@ -19,6 +19,10 @@ The report describes the model's limits, including its undirected and unweighted
 links, its fixed target rankings, and the lack of service frequency or passenger
 journey data.
 
+The figures show the stops on their geographic coordinates, the degree
+distribution and its upper tail, ranked component sizes after targeted removal,
+and sampled trip connectivity with path-length spread.
+
 ## Files
 
 | File | What it is |
@@ -42,8 +46,8 @@ Rscript -e 'rmarkdown::render("index.Rmd")'
 ```
 
 The report needs `readr`, `dplyr`, `tidyr`, `tibble`, `knitr`, `igraph`,
-`ggplot2`, `ggrepel`, `scales`, and `rmarkdown`. The source feed contains 142
-routes and 31,454 trips. The R Markdown parameters fix the random seed, use 100
+`ggplot2`, `ggraph`, `ggrepel`, `scales`, and `rmarkdown`. The source feed
+contains 142 routes and 31,454 trips. The R Markdown parameters fix the random seed, use 100
 random-removal trials, and sample 300 stop pairs for the trip proxy.
 
 ## Data credit
