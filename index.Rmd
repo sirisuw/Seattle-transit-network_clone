@@ -551,9 +551,8 @@ cat(map_markup)
 ```
 
 Stops cluster in Seattle and spread along longer suburban routes to the east and
-south. The key SR 520 stops have only four to seven direct connections, but many
-shortest paths pass through them. Their size and colour on the map show those two
-measures separately.
+south. The SR 520 stops appear large because many shortest paths pass through
+them. Their colour shows that they have only four to seven direct connections.
 
 ## Nearly every stop is a link in a chain
 
