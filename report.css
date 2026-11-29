@@ -166,14 +166,14 @@ pre code span { background: transparent; }
 
 /* ---- floating TOC ---- */
 #TOC {
-  font-size: 1.45rem;
+  font-size: 15px;
   border-left: 1px solid var(--rule);
 }
 #TOC .tocify-item > a {
   line-height: 1.45;
-  padding: 9px 12px;
+  padding: 10px 12px;
 }
-#TOC .tocify-subheader .tocify-item > a { font-size: 1.25rem; }
+#TOC .tocify-subheader .tocify-item > a { font-size: 14px; }
 #TOC a { border: none; color: var(--ink2); }
 #TOC a:hover { color: var(--coral); }
 #TOC ul { list-style: none; padding-left: 0.9rem; }
@@ -272,9 +272,16 @@ pre code span { background: transparent; }
 }
 
 @media (min-width: 768px) {
-  .main-container > .row { display: flex; }
-  .main-container > .row > .col-sm-4 { width: 25%; }
-  .main-container > .row > .toc-content { width: 75%; }
+  .main-container > .row { display: flex; align-items: flex-start; }
+  .main-container > .row > .col-sm-4 {
+    flex: 0 0 29%;
+    width: 29%;
+  }
+  .main-container > .row > .toc-content {
+    flex: 0 0 71%;
+    width: 71%;
+    min-width: 0;
+  }
   .tocify { width: 100%; }
 }
 
@@ -295,7 +302,139 @@ pre code span { background: transparent; }
 hr { border-top: 1px solid var(--rule); }
 
 .audit-ok {
-  font-size: 0.9rem;
+  font-size: 1rem;
   color: var(--teal);
-  font-weight: 600;
+  background: #EFF7F7;
+  border-left: 4px solid var(--teal);
+  border-radius: 3px;
+  padding: 0.8rem 1rem;
+}
+
+.metric-groups,
+.scope-grid,
+.takeaway-grid,
+.comparison-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 1.2rem 0 1.6rem;
+}
+
+.metric-group,
+.scope-card,
+.takeaway-card,
+.comparison-card {
+  min-width: 0;
+  background: var(--wash);
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--teal);
+  border-radius: 4px;
+  padding: 14px 16px;
+}
+
+.metric-group h3,
+.scope-card h3,
+.takeaway-card h3,
+.comparison-card h3 {
+  margin: 0 0 0.8rem;
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.metric-group dl { margin: 0; }
+.metric-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.metric-item:last-child { border-bottom: 0; }
+.metric-item dt { font-weight: 400; }
+.metric-item dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.comparison-card { border-top-color: var(--coral); }
+.comparison-values {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  margin: 0.9rem 0;
+}
+.comparison-values > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.comparison-values span {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.comparison-values strong {
+  color: var(--ink);
+  font-size: 1.35rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.comparison-values .comparison-arrow {
+  color: var(--coral);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.comparison-card p {
+  margin: 0;
+  color: var(--ink2);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.scope-card ul { margin: 0; padding-left: 1.1rem; }
+.scope-card li { margin: 0.35rem 0; }
+.scope-next { border-top-color: var(--sand); }
+.scope-note {
+  background: #FDF6F4;
+  border-left: 4px solid var(--coral);
+  padding: 0.85rem 1rem;
+}
+.takeaway-card { border-top-color: var(--coral); }
+.takeaway-card p { margin-bottom: 0.7rem; }
+.takeaway-card a { font-size: 0.88rem; font-weight: 600; }
+
+.audit-details {
+  margin: 1rem 0 1.8rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0.8rem 1rem;
+  background: white;
+}
+.audit-details > summary {
+  color: var(--teal);
+  font-weight: 700;
+  cursor: pointer;
+}
+.audit-details table { margin-bottom: 0.3rem; }
+
+@media (max-width: 900px) {
+  .metric-groups,
+  .scope-grid,
+  .takeaway-grid,
+  .comparison-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .metric-groups,
+  .scope-grid,
+  .takeaway-grid,
+  .comparison-grid {
+    grid-template-columns: 1fr;
+  }
 }
