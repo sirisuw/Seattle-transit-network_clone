@@ -24,7 +24,7 @@ params:
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(
   echo = TRUE, message = FALSE, warning = FALSE,
-  fig.align = "center", out.width = "100%", dpi = 200, fig.retina = 1
+  fig.align = "center", out.width = "100%", dpi = 220, fig.retina = 1
 )
 set.seed(params$seed)
 
@@ -39,10 +39,11 @@ pal <- list(
   ink = "#0F2430", ink2 = "#33525F", muted = "#7B919C",
   teal = "#1F7A8C", teal_lt = "#8FC3CB",
   coral = "#D9614C", coral_lt = "#EEB0A4",
+  orange = "#F28E2B",
   sand = "#E0A93B", grid = "#E3EBEE", night = "#0A141C"
 )
 
-theme_report <- function(base_size = 12) {
+theme_report <- function(base_size = 13) {
   theme_minimal(base_size = base_size, base_family = "sans") +
     theme(
       plot.background  = element_rect(fill = "white", colour = NA),
@@ -403,34 +404,41 @@ map_theme <- theme_report() +
 full_map <- ggraph(g, layout = "manual", x = V(g)$x, y = V(g)$y) +
   geom_edge_link(colour = "#82969D", linewidth = 0.2, alpha = 0.48) +
   geom_node_point(aes(size = betweenness, colour = degree), alpha = 0.88) +
-  geom_point(data = top_lab, aes(x, y), inherit.aes = FALSE,
-             shape = 21, size = 4.2, stroke = 1.05,
-             colour = pal$coral, fill = "#FFF8F5") +
+  geom_point(data = top_lab, aes(x, y, fill = "Top five by betweenness"),
+             inherit.aes = FALSE, shape = 21, size = 3.2, stroke = 0.65,
+             colour = "white") +
   map_colours + map_sizes +
+  scale_fill_manual(values = c("Top five by betweenness" = pal$orange), name = NULL) +
   coord_fixed(ratio = 1 / cos(47.5 * pi / 180), expand = FALSE) +
-  labs(title = "Full stop network", subtitle = "Coral rings mark the top five.",
+  labs(title = "Full stop network", subtitle = "Orange points mark the top five.",
        caption = credit) +
-  map_theme + theme(legend.position = "none")
+  guides(colour = "none", size = "none",
+         fill = guide_legend(override.aes = list(shape = 21, size = 3.1,
+                                                 colour = "white"))) +
+  map_theme + theme(legend.position = "bottom")
 
 focus_map <- ggraph(g_focus, layout = "manual", x = V(g_focus)$x, y = V(g_focus)$y) +
   geom_edge_link(colour = "#82969D", linewidth = 0.28, alpha = 0.5) +
   geom_node_point(aes(size = betweenness, colour = degree), alpha = 0.82) +
-  geom_point(data = focus_nodes, aes(x, y), inherit.aes = FALSE,
-             shape = 21, size = 4.8, stroke = 1.05,
-             colour = pal$coral, fill = "#FFF8F5") +
   geom_segment(data = focus_nodes,
                aes(x, y, xend = label_x, yend = label_y),
                inherit.aes = FALSE, colour = pal$coral, linewidth = 0.4) +
+  geom_point(data = focus_nodes, aes(x, y, fill = "Top five by betweenness"),
+             inherit.aes = FALSE, shape = 21, size = 3.1, stroke = 0.7,
+             colour = "white") +
   geom_label(data = focus_nodes,
              aes(label_x, label_y, label = paste0(short, " (", deg, " links)")),
              inherit.aes = FALSE, size = 3.0, fontface = "bold",
              colour = pal$ink, fill = "white", label.size = 0) +
   map_colours + map_sizes +
+  scale_fill_manual(values = c("Top five by betweenness" = pal$orange), name = NULL) +
   coord_fixed(ratio = 1 / cos(47.5 * pi / 180),
               xlim = c(-122.31, -122.08), ylim = c(47.61, 47.67),
               expand = FALSE) +
   labs(title = "SR 520 close-up", subtitle = "Top five by betweenness") +
-  guides(size = guide_legend(override.aes = list(colour = pal$teal, alpha = 0.8))) +
+  guides(size = guide_legend(override.aes = list(colour = pal$teal, alpha = 0.8)),
+         fill = guide_legend(override.aes = list(shape = 21, size = 3.1,
+                                                 colour = "white"))) +
   map_theme + theme(legend.position = "bottom")
 ```
 
@@ -463,18 +471,21 @@ labels <- tibble(
 
 ggplot(dd, aes(k)) +
   geom_segment(data = dd %>% filter(share > 0),
-               aes(x = k, xend = k, y = 0.0001, yend = share),
-               colour = pal$teal, linewidth = 0.8) +
-  geom_point(data = dd %>% filter(share > 0), aes(y = share),
-             colour = pal$teal, size = 2.2) +
-  geom_step(aes(y = tail, colour = "At least k neighbors"),
+               aes(x = k, xend = k, y = 0.0001, yend = share,
+                   colour = "P(K = k)"), linewidth = 0.8) +
+  geom_point(data = dd %>% filter(share > 0), aes(y = share, colour = "P(K = k)"),
+             size = 2.2) +
+  geom_step(aes(y = tail, colour = "P(K >= k)"),
             linewidth = 1.05, direction = "mid") +
-  geom_point(aes(y = tail), colour = pal$coral, size = 1.8) +
+  geom_point(aes(y = tail, colour = "P(K >= k)"), size = 1.8) +
   geom_label_repel(data = labels, aes(k, value, label = label), inherit.aes = FALSE,
                    size = 3.2, label.size = 0, fill = "white", colour = pal$ink,
-                   min.segment.length = 0, box.padding = 0.55,
-                   segment.colour = pal$muted, seed = params$seed) +
-  scale_colour_manual(values = c("At least k neighbors" = pal$coral), name = NULL) +
+                   min.segment.length = 0, box.padding = 0.7,
+                   segment.colour = pal$muted, direction = "y", force = 1.5,
+                   max.overlaps = Inf, seed = params$seed) +
+  scale_colour_manual(values = c("P(K = k)" = pal$teal,
+                                 "P(K >= k)" = pal$coral), name = NULL,
+                      breaks = c("P(K = k)", "P(K >= k)")) +
   scale_x_continuous(breaks = 0:max(deg), minor_breaks = NULL) +
   scale_y_log10(labels = percent_format(accuracy = 0.01),
                 breaks = c(0.0001, 0.001, 0.01, 0.1, 1),
@@ -482,7 +493,7 @@ ggplot(dd, aes(k)) +
   labs(title = "The degree distribution is concentrated at two",
        subtitle = "Degree probability and its upper tail, on a log scale.",
        x = "Degree k (direct neighbors)", y = "Share of stops",
-       caption = paste(credit, "Points: P(K = k). Line: P(K >= k).")) +
+       caption = credit) +
   theme_report() +
   theme(panel.grid.major.x = element_blank(),
         panel.grid.major.y = element_line(colour = pal$grid, linewidth = 0.32))
@@ -554,7 +565,6 @@ bs <- tibble(degree = degree(g), bt = V(g)$betweenness,
 ggplot(bs, aes(degree, bt)) +
   geom_jitter(width = 0.3, height = 0, size = 0.85, colour = pal$teal,
               alpha = 0.28, stroke = 0) +
-  geom_point(data = bs %>% filter(bt_rank <= 5), colour = pal$coral, size = 2.4) +
   geom_text_repel(data = bs %>% filter(bt_rank == 1), aes(label = key), size = 2.9,
                   colour = pal$ink, min.segment.length = 0, segment.colour = pal$coral,
                   segment.size = 0.35, hjust = 0, nudge_x = 1.2, nudge_y = 0.010,
@@ -567,8 +577,10 @@ ggplot(bs, aes(degree, bt)) +
                   colour = pal$ink, min.segment.length = 0, segment.colour = pal$coral,
                   segment.size = 0.35, hjust = 1, nudge_x = -0.9, nudge_y = 0.004,
                   direction = "x") +
-  annotate("text", x = 0.6, y = 0.195, label = "Brokers: high betweenness,\nfew connections",
-           colour = pal$coral, size = 3.2, hjust = 0, fontface = "italic", lineheight = 1.15) +
+  geom_point(data = bs %>% filter(bt_rank <= 5),
+             aes(fill = "Top five by betweenness"), shape = 21,
+             colour = "white", size = 2.1, stroke = 0.7) +
+  scale_fill_manual(values = c("Top five by betweenness" = pal$orange), name = NULL) +
   scale_y_continuous(labels = function(x) sprintf("%.2f", x), trans = "sqrt",
                      breaks = c(0, 0.01, 0.05, 0.10, 0.15, 0.20),
                      expand = expansion(mult = c(0, 0.04))) +
@@ -578,6 +590,8 @@ ggplot(bs, aes(degree, bt)) +
        subtitle = "Betweenness counts how often a stop sits on the shortest path between two other stops.",
        x = "Direct connections (degree)", y = "Betweenness (square-root scale)",
        caption = credit) +
+  guides(fill = guide_legend(override.aes = list(shape = 21, size = 2.6,
+                                                colour = "white"))) +
   theme_report()
 ```
 
@@ -671,7 +685,7 @@ ggplot(frag, aes(rank, size, colour = removed, group = removed)) +
   labs(title = "Degree removal creates many small components",
        subtitle = "Each curve ranks components by number of stops.",
        x = "Component rank", y = "Stops in component (log scale)",
-       caption = paste(credit, "Removal ties are broken by stop name.")) +
+       caption = paste(credit, "\nRemoval ties are broken by stop name.")) +
   theme_report() +
   theme(panel.grid.major.x = element_line(colour = pal$grid, linewidth = 0.32))
 ```
@@ -769,7 +783,9 @@ ggplot() +
        subtitle = paste("The sample contains", params$pairs,
                         "stop pairs from the original largest component."),
        x = "Stops removed (%)", y = NULL,
-       caption = paste(credit, "Left dashed line: half of pairs. Right dashed line: original mean. Shading: middle half of path lengths.")) +
+       caption = paste(credit,
+                       "\nLeft dashed line: half of pairs. Right dashed line: original mean.",
+                       "Shading: middle half of path lengths.")) +
   theme_report() +
   theme(panel.grid.major.x = element_line(colour = pal$grid, linewidth = 0.32),
         strip.text = element_text(colour = pal$ink, face = "bold", size = 10, hjust = 0,
