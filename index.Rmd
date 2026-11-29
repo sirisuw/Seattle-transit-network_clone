@@ -31,7 +31,6 @@ set.seed(params$seed)
 suppressPackageStartupMessages({
   library(readr); library(dplyr); library(tidyr); library(tibble)
   library(knitr); library(igraph); library(ggraph); library(ggplot2); library(ggrepel)
-  library(gridExtra)
   library(scales)
 })
 
@@ -372,7 +371,7 @@ The map uses the stops' longitude and latitude. Node size shows betweenness
 centrality. Colour shows the number of direct connections. The top five stops
 are marked and labeled.
 
-```{r fig-map, fig.width=12.8, fig.height=6.8, dev.args=list(bg="white"), fig.cap="The full feed is shown at left. The close-up at right labels the five highest-betweenness stops on the SR 520 corridor."}
+```{r map-setup, echo=FALSE}
 nd <- tibble(x = V(g)$x, y = V(g)$y, deg = degree(g),
              bt = V(g)$betweenness, label = V(g)$stop_name, id = V(g)$name) %>%
   mutate(top5 = rank(-bt, ties.method = "first") <= 5,
@@ -409,7 +408,8 @@ full_map <- ggraph(g, layout = "manual", x = V(g)$x, y = V(g)$y) +
              colour = pal$coral, fill = "#FFF8F5") +
   map_colours + map_sizes +
   coord_fixed(ratio = 1 / cos(47.5 * pi / 180), expand = FALSE) +
-  labs(title = "Full stop network", subtitle = "Coral rings mark the top five.") +
+  labs(title = "Full stop network", subtitle = "Coral rings mark the top five.",
+       caption = credit) +
   map_theme + theme(legend.position = "none")
 
 focus_map <- ggraph(g_focus, layout = "manual", x = V(g_focus)$x, y = V(g_focus)$y) +
@@ -430,8 +430,16 @@ focus_map <- ggraph(g_focus, layout = "manual", x = V(g_focus)$x, y = V(g_focus)
               xlim = c(-122.31, -122.08), ylim = c(47.61, 47.67),
               expand = FALSE) +
   labs(title = "SR 520 close-up", subtitle = "Top five by betweenness") +
+  guides(size = guide_legend(override.aes = list(colour = pal$teal, alpha = 0.8))) +
   map_theme + theme(legend.position = "bottom")
-gridExtra::grid.arrange(full_map, focus_map, ncol = 2, widths = c(1, 1.45))
+```
+
+```{r map-full, echo=FALSE, fig.width=8, fig.height=8, dev.args=list(bg="white"), fig.cap="Full network overview at the stops' true coordinates."}
+full_map
+```
+
+```{r map-focus, echo=FALSE, fig.width=9, fig.height=5.2, dev.args=list(bg="white"), fig.cap="The close-up labels the five highest-betweenness stops on the SR 520 corridor."}
+focus_map
 ```
 
 The network is dense on the west side and thins into long suburban chains to the
