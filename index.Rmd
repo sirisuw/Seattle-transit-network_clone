@@ -31,6 +31,7 @@ set.seed(params$seed)
 suppressPackageStartupMessages({
   library(readr); library(dplyr); library(tidyr); library(tibble)
   library(knitr); library(igraph); library(ggraph); library(ggplot2); library(ggrepel)
+  library(gridExtra)
   library(scales)
 })
 
@@ -371,60 +372,66 @@ The map uses the stops' longitude and latitude. Node size shows betweenness
 centrality. Colour shows the number of direct connections. The top five stops
 are marked and labeled.
 
-```{r fig-map, fig.width=7.9, fig.height=8.3, dev.args=list(bg=pal$night), fig.cap="Every stop in the feed at its true coordinates. The five highest-betweenness stops are ringed; all of them sit on the SR 520 corridor at the east end of the floating bridge."}
+```{r fig-map, fig.width=12.8, fig.height=6.8, dev.args=list(bg="white"), fig.cap="The full feed is shown at left. The close-up at right labels the five highest-betweenness stops on the SR 520 corridor."}
 nd <- tibble(x = V(g)$x, y = V(g)$y, deg = degree(g),
              bt = V(g)$betweenness, label = V(g)$stop_name, id = V(g)$name) %>%
-  mutate(bt_rank = rank(-bt, ties.method = "first"),
-         top5 = bt_rank <= 5,
-         short = ifelse(top5,
-                        paste0(gsub("Northwest", "NW",
-                                    gsub("Northeast", "NE",
-                                         gsub("Southwest", "SW",
-                                              gsub("Southeast", "SE",
-                                                   gsub("Avenue", "Ave", sub("^Sr 520 & ", "", label)))))),
-                               " (", deg, " links)"),
-                        NA_character_))
+  mutate(top5 = rank(-bt, ties.method = "first") <= 5,
+         short = gsub("Northwest", "NW", gsub("Northeast", "NE",
+                 gsub("Southwest", "SW", gsub("Southeast", "SE",
+                 gsub("Avenue", "Ave", sub("^Sr 520 & ", "", label)))))))
 
-ed <- as_data_frame(g, what = "edges") %>%
-  left_join(nd %>% select(id, x, y), by = c("from" = "id")) %>%
-  left_join(nd %>% select(id, xend = x, yend = y), by = c("to" = "id"))
-
-rng_x <- diff(range(nd$x)); rng_y <- diff(range(nd$y))
 top_lab <- nd %>% filter(top5)
+focus_ids <- V(g)$name[V(g)$x >= -122.27 & V(g)$x <= -122.11 &
+                        V(g)$y >= 47.62 & V(g)$y <= 47.66]
+g_focus <- induced_subgraph(g, vids = focus_ids)
+focus_nodes <- nd %>% filter(top5, x >= -122.27, x <= -122.11,
+                             y >= 47.62, y <= 47.66) %>%
+  arrange(desc(bt)) %>%
+  mutate(label_x = c(-122.20, -122.28, -122.28, -122.20, -122.10),
+         label_y = c(47.650, 47.635, 47.643, 47.630, 47.652))
 
-ggraph(g, layout = "manual", x = V(g)$x, y = V(g)$y) +
-  geom_edge_link(colour = "#36515E", linewidth = 0.2, alpha = 0.42) +
-  geom_node_point(aes(size = betweenness, colour = degree), alpha = 0.9) +
+map_colours <- scale_colour_gradientn(
+  colours = c("#276B7A", "#65A7B2", "#E0A93B", "#D9614C"),
+  name = "Direct connections", breaks = c(2, 4, 8, 14))
+map_sizes <- scale_size_continuous(name = "Betweenness", range = c(0.2, 3.6),
+                                   breaks = c(0.05, 0.10, 0.15),
+                                   labels = label_number(accuracy = 0.01))
+map_theme <- theme_report() +
+  theme(axis.text = element_blank(), axis.title = element_blank(),
+        axis.ticks = element_blank(), panel.grid.major.x = element_blank(),
+        panel.grid.major.y = element_blank(), panel.grid.minor = element_blank())
+
+full_map <- ggraph(g, layout = "manual", x = V(g)$x, y = V(g)$y) +
+  geom_edge_link(colour = "#82969D", linewidth = 0.2, alpha = 0.48) +
+  geom_node_point(aes(size = betweenness, colour = degree), alpha = 0.88) +
   geom_point(data = top_lab, aes(x, y), inherit.aes = FALSE,
-             shape = 21, size = 6, stroke = 1.05,
-             colour = pal$coral, fill = NA) +
-  geom_label_repel(data = top_lab, aes(x, y, label = short), inherit.aes = FALSE,
-                   colour = "#F6FBFB", fill = pal$night, label.size = 0,
-                   size = 2.8, fontface = "bold", family = "sans",
-                   nudge_x = -0.02 * rng_x, hjust = 1, direction = "y",
-                   segment.colour = pal$coral, segment.size = 0.4,
-                   segment.alpha = 0.8, min.segment.length = 0,
-                   box.padding = 0.9, point.padding = 0.7, force = 8,
-                   max.time = 8, max.iter = 20000, max.overlaps = Inf) +
-  annotate("text", x = min(nd$x) + 0.005 * rng_x, y = max(nd$y) - 0.02 * rng_y,
-           label = "Five highest-betweenness stops:\nall on the SR 520 bridge corridor",
-           colour = pal$sand, size = 3.1, hjust = 0, vjust = 1, lineheight = 1.2,
-           fontface = "italic") +
-  scale_colour_gradientn(
-    colours = c("#1B4E5C", "#2E8B9A", "#79BFC6", "#E0A93B", "#D9614C"),
-    name = "Direct connections", breaks = c(2, 4, 8, 14)) +
-  scale_size_continuous(name = "Betweenness", range = c(0.3, 4.8),
-                        breaks = c(0.05, 0.10, 0.15),
-                        labels = label_number(accuracy = 0.01)) +
-  guides(colour = guide_colourbar(barwidth = unit(3.0, "cm"),
-                                  barheight = unit(0.28, "cm"), order = 1),
-         size = guide_legend(override.aes = list(colour = pal$teal_lt), order = 2)) +
+             shape = 21, size = 4.2, stroke = 1.05,
+             colour = pal$coral, fill = "#FFF8F5") +
+  map_colours + map_sizes +
   coord_fixed(ratio = 1 / cos(47.5 * pi / 180), expand = FALSE) +
-  labs(title = "The highest-betweenness stops sit on SR 520",
-       subtitle = "Size shows betweenness. Colour shows each stop's number of neighbors.",
-       caption = credit) +
-  theme_night() +
-  theme(legend.box = "horizontal", legend.spacing.x = unit(10, "pt"))
+  labs(title = "Full stop network", subtitle = "Coral rings mark the top five.") +
+  map_theme + theme(legend.position = "none")
+
+focus_map <- ggraph(g_focus, layout = "manual", x = V(g_focus)$x, y = V(g_focus)$y) +
+  geom_edge_link(colour = "#82969D", linewidth = 0.28, alpha = 0.5) +
+  geom_node_point(aes(size = betweenness, colour = degree), alpha = 0.82) +
+  geom_point(data = focus_nodes, aes(x, y), inherit.aes = FALSE,
+             shape = 21, size = 4.8, stroke = 1.05,
+             colour = pal$coral, fill = "#FFF8F5") +
+  geom_segment(data = focus_nodes,
+               aes(x, y, xend = label_x, yend = label_y),
+               inherit.aes = FALSE, colour = pal$coral, linewidth = 0.4) +
+  geom_label(data = focus_nodes,
+             aes(label_x, label_y, label = paste0(short, " (", deg, " links)")),
+             inherit.aes = FALSE, size = 3.0, fontface = "bold",
+             colour = pal$ink, fill = "white", label.size = 0) +
+  map_colours + map_sizes +
+  coord_fixed(ratio = 1 / cos(47.5 * pi / 180),
+              xlim = c(-122.31, -122.08), ylim = c(47.61, 47.67),
+              expand = FALSE) +
+  labs(title = "SR 520 close-up", subtitle = "Top five by betweenness") +
+  map_theme + theme(legend.position = "bottom")
+gridExtra::grid.arrange(full_map, focus_map, ncol = 2, widths = c(1, 1.45))
 ```
 
 The network is dense on the west side and thins into long suburban chains to the

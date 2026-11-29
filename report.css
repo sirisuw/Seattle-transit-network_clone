@@ -17,8 +17,10 @@ body {
   color: var(--ink2);
   font-size: 16.5px;
   line-height: 1.68;
-  max-width: 860px;
 }
+
+/* Let Bootstrap's grid reserve a real column for the floating table of contents. */
+.main-container { max-width: 1440px; }
 
 h1, h2, h3, h4 { color: var(--ink); font-weight: 700; }
 
@@ -169,6 +171,20 @@ pre code span { background: transparent; }
 #TOC ul { list-style: none; padding-left: 0.9rem; }
 #TOC > ul { padding-left: 0; }
 #TOC .active > a { color: var(--coral); font-weight: 600; }
+
+@media (max-width: 991px) {
+  .main-container { max-width: 900px; }
+  .main-container > .row { display: flex; flex-direction: column; }
+  .main-container > .row > .col-sm-4,
+  .main-container > .row > .toc-content { width: 100%; }
+  .tocify {
+    position: relative;
+    left: auto;
+    width: 100%;
+    max-height: 220px;
+    margin: 0 0 1.5rem;
+  }
+}
 
 hr { border-top: 1px solid var(--rule); }
 

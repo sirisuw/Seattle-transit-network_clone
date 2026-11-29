@@ -46,7 +46,7 @@ Rscript -e 'rmarkdown::render("index.Rmd")'
 ```
 
 The report needs `readr`, `dplyr`, `tidyr`, `tibble`, `knitr`, `igraph`,
-`ggplot2`, `ggraph`, `ggrepel`, `scales`, and `rmarkdown`. The source feed
+`ggplot2`, `ggraph`, `ggrepel`, `gridExtra`, `scales`, and `rmarkdown`. The source feed
 contains 142 routes and 31,454 trips. The R Markdown parameters fix the random seed, use 100
 random-removal trials, and sample 300 stop pairs for the trip proxy.
 
