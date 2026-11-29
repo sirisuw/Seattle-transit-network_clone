@@ -19,9 +19,21 @@ The report describes the model's limits, including its undirected and unweighted
 links, its fixed target rankings, and the lack of service frequency or passenger
 journey data.
 
-The figures show the stops on their geographic coordinates, the degree
-distribution and its upper tail, ranked component sizes after targeted removal,
-and sampled trip connectivity with path-length spread.
+The interactive stop map can switch between the full county and the SR 520
+corridor, show or hide direct links, and display a stop's ID, degree, and
+betweenness when clicked. Close top-ranked stops are grouped into orange count
+markers; clicking a group zooms in until the stops separate. The map uses
+MapLibre GL JS and OpenStreetMap tiles, so it needs an internet connection.
+
+The reference project collects live vehicle positions, trip updates, and alerts
+with Redpanda, Flink, and PostGIS. This report analyzes stop connectivity from
+one scheduled GTFS feed. It uses MapLibre for the stop map and leaves out the
+streaming stack because this analysis does not use live data. A future live
+service view should be a separate section with a visible snapshot time.
+
+The figures show the degree distribution and its upper tail, ranked component
+sizes after targeted removal, and sampled trip connectivity with path-length
+spread.
 
 ## Files
 
@@ -46,7 +58,7 @@ Rscript -e 'rmarkdown::render("index.Rmd")'
 ```
 
 The report needs `readr`, `dplyr`, `tidyr`, `tibble`, `knitr`, `igraph`,
-`ggplot2`, `ggraph`, `ggrepel`, `scales`, and `rmarkdown`. The source feed
+`ggplot2`, `ggraph`, `ggrepel`, `scales`, `jsonlite`, and `rmarkdown`. The source feed
 contains 142 routes and 31,454 trips. The R Markdown parameters fix the random seed, use 100
 random-removal trials, and sample 300 stop pairs for the trip proxy.
 

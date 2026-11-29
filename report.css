@@ -20,7 +20,10 @@ body {
 }
 
 /* Let Bootstrap's grid reserve a real column for the floating table of contents. */
-.main-container { max-width: 1440px; }
+.main-container {
+  width: min(98vw, 1250px);
+  max-width: 1250px;
+}
 
 h1, h2, h3, h4 { color: var(--ink); font-weight: 700; }
 
@@ -163,22 +166,120 @@ pre code span { background: transparent; }
 
 /* ---- floating TOC ---- */
 #TOC {
-  font-size: 1.1rem;
+  font-size: 1.16rem;
   border-left: 1px solid var(--rule);
 }
 #TOC .tocify-item > a {
   line-height: 1.45;
-  padding: 8px 10px;
+  padding: 9px 12px;
 }
-#TOC .tocify-subheader .tocify-item > a { font-size: 1.03rem; }
+#TOC .tocify-subheader .tocify-item > a { font-size: 1.08rem; }
 #TOC a { border: none; color: var(--ink2); }
 #TOC a:hover { color: var(--coral); }
 #TOC ul { list-style: none; padding-left: 0.9rem; }
 #TOC > ul { padding-left: 0; }
 #TOC .active > a { color: var(--coral); font-weight: 600; }
 
-@media (max-width: 991px) {
-  .main-container { max-width: 900px; }
+/* ---- interactive stop map ---- */
+.network-map-shell {
+  position: relative;
+  margin: 1rem 0 1.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  overflow: hidden;
+  background: #E8EEF0;
+}
+#network-map { width: 100%; height: 560px; }
+#network-map-controls {
+  position: absolute;
+  z-index: 3;
+  top: 12px;
+  left: 12px;
+  width: 244px;
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  border: 1px solid rgba(15,36,48,.18);
+  border-radius: 5px;
+  background: rgba(255,255,255,.96);
+  color: var(--ink2);
+  box-shadow: 0 2px 12px rgba(15,36,48,.12);
+  font-size: .86rem;
+  line-height: 1.35;
+}
+#network-map-controls > summary {
+  padding: 10px 12px;
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+.network-map-panel { padding: 0 12px 12px; border-top: 1px solid var(--rule); }
+.network-map-buttons { display: flex; gap: 6px; margin: 9px 0; }
+.network-map-buttons button {
+  flex: 1;
+  min-height: 34px;
+  padding: 5px 7px;
+  border: 1px solid #C8D7DC;
+  border-radius: 4px;
+  background: #F7FAFB;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.network-map-buttons button:hover { border-color: var(--teal); color: var(--teal); }
+.network-map-layer-title, .network-map-key-title {
+  margin-top: 10px;
+  color: var(--ink);
+  font-weight: 700;
+}
+.network-map-toggle { display: flex; align-items: center; gap: 7px; margin-top: 6px; cursor: pointer; }
+.network-map-toggle input { accent-color: var(--teal); }
+.network-map-key-row { display: flex; align-items: center; gap: 7px; margin-top: 5px; }
+.network-map-swatch { width: 12px; height: 12px; border-radius: 50%; border: 1px solid white; }
+.network-map-swatch.degree-1 { background: #8FC3CB; }
+.network-map-swatch.degree-2 { background: #1F7A8C; }
+.network-map-swatch.degree-3 { background: #E0A93B; }
+.network-map-swatch.degree-4 { background: #D9614C; }
+.network-map-cluster {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #F28E2B;
+  color: white;
+  font-size: .68rem;
+  font-weight: 700;
+}
+.network-map-size-row { display: flex; align-items: center; gap: 7px; margin-top: 6px; color: var(--muted); }
+.network-map-size {
+  display: inline-block;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--teal);
+  border: 1px solid white;
+}
+.network-map-size.lower { width: 6px; height: 6px; margin-left: 3px; }
+.network-map-size.higher { width: 14px; height: 14px; margin-left: 4px; }
+.network-map-count { display: block; margin-top: 9px; color: var(--muted); }
+.network-top-flag { margin-top: 5px; color: #C76C15; font-weight: 700; }
+@media (max-width: 600px) {
+  #network-map { height: 470px; }
+  #network-map-controls { width: 210px; }
+  #network-map-controls[open] .network-map-panel { max-height: 270px; overflow-y: auto; }
+}
+
+@media (min-width: 768px) {
+  .main-container > .row { display: flex; }
+  .main-container > .row > .col-sm-4 { width: 25%; }
+  .main-container > .row > .toc-content { width: 75%; }
+  .tocify { width: 100%; }
+}
+
+@media (max-width: 767px) {
+  .main-container { width: 100%; }
   .main-container > .row { display: flex; flex-direction: column; }
   .main-container > .row > .col-sm-4,
   .main-container > .row > .toc-content { width: 100%; }
