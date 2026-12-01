@@ -1,0 +1,84 @@
+<script>
+(() => {
+  const toc = document.getElementById('TOC');
+  const sections = [...document.querySelectorAll('.main-container > .section.level1')];
+  if (!toc || !sections.length) return;
+  const entries = [...toc.querySelectorAll('a[href^="#"]')].map(link => ({
+    link,
+    target: document.getElementById(decodeURIComponent(link.hash.slice(1)))
+  })).filter(entry => entry.target);
+  if (!entries.length) return;
+
+  const container = toc.parentElement;
+  const article = document.createElement('main');
+  article.className = 'report-article';
+  const nav = document.createElement('nav');
+  nav.className = 'report-navigation';
+  nav.setAttribute('aria-label', 'Report contents');
+  const disclosure = document.createElement('details');
+  const summary = document.createElement('summary');
+  summary.textContent = 'Contents';
+  const desktop = window.matchMedia('(min-width: 880px)');
+  disclosure.open = desktop.matches;
+  disclosure.append(summary, toc);
+  nav.append(disclosure);
+  container.prepend(nav);
+  article.append(document.getElementById('header'), ...sections);
+  nav.after(article);
+  container.classList.add('report-layout');
+
+  let active;
+  let scheduled = false;
+  function updateCurrent() {
+    scheduled = false;
+    const offset = desktop.matches ? 36 : 70;
+    let entry = entries[0];
+    if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
+      entry = entries[entries.length - 1];
+    } else {
+      for (const candidate of entries) {
+        if (candidate.target.getBoundingClientRect().top > offset) break;
+        entry = candidate;
+      }
+    }
+    if (entry === active) return;
+    if (active) active.link.removeAttribute('aria-current');
+    active = entry;
+    active.link.setAttribute('aria-current', 'location');
+    if (!desktop.matches || !disclosure.open) return;
+    const row = active.link.getBoundingClientRect();
+    const list = toc.getBoundingClientRect();
+    if (row.top < list.top) toc.scrollTop += row.top - list.top;
+    if (row.bottom > list.bottom) toc.scrollTop += row.bottom - list.bottom;
+  }
+  function scheduleUpdate() {
+    if (!scheduled) {
+      scheduled = true;
+      requestAnimationFrame(updateCurrent);
+    }
+  }
+  toc.addEventListener('click', event => {
+    if (!desktop.matches && event.target.closest('a')) disclosure.open = false;
+  });
+  desktop.addEventListener('change', () => { disclosure.open = desktop.matches; scheduleUpdate(); });
+  window.addEventListener('scroll', scheduleUpdate, {passive: true});
+  window.addEventListener('resize', scheduleUpdate);
+  // Older versions generated bookmarks such as #51_Component_sizes_after_degree_removal.
+  function followBookmark() {
+    const match = /^#(\d+)_/.exec(window.location.hash);
+    if (match) {
+      const entry = entries.find(({target}) =>
+        (target.getAttribute('number') || '').replace(/\./g, '') === match[1]);
+      if (entry) {
+        history.replaceState(null, '', entry.link.hash);
+        entry.target.scrollIntoView({block: 'start'});
+      }
+    }
+    scheduleUpdate();
+  }
+  window.addEventListener('hashchange', followBookmark);
+  window.addEventListener('pageshow', scheduleUpdate);
+  if (window.ResizeObserver) new ResizeObserver(scheduleUpdate).observe(article);
+  followBookmark();
+})();
+</script>

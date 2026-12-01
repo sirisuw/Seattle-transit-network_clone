@@ -14,6 +14,9 @@ measures network structure and tests static stop-removal strategies.
   and the largest contains 30.7% of the original stops.
 - The largest component falls below half at 4% removed by degree, 12% by
   betweenness, and 14% under the mean of 100 random-removal trials.
+- Grouping stop IDs by name and rounded coordinates leaves 5,388 stops and
+  6,682 unique undirected links. The largest component contains 99.46% of
+  grouped stops, compared with 99.47% of the original stop IDs.
 
 The report describes the model's limits, including its undirected and unweighted
 links, its fixed target rankings, and the lack of service frequency or passenger
@@ -31,9 +34,9 @@ one scheduled GTFS feed. It uses MapLibre for the stop map and leaves out the
 streaming stack because this analysis does not use live data. A future live
 service view should be a separate section with a visible snapshot time.
 
-The figures show the degree distribution and its upper tail, ranked component
-sizes after targeted removal, and sampled trip connectivity with path-length
-spread.
+The figures show the distribution of direct connections, the sizes of connected
+components, and the share of sampled stop pairs linked by a path. Path length
+counts the links along the shortest path between two stops.
 
 ## Files
 
@@ -44,6 +47,7 @@ spread.
 | `build_data.R` | Rebuilds the network CSVs from a GTFS ZIP |
 | `feed_metadata.csv` | Feed version, dates, route count, and trip count |
 | `report.css` | Report styles |
+| `report-navigation.html` | Chapter navigation and scroll tracking |
 | `nodes.csv` | 6,268 stops: id, name, coordinates, degree, betweenness |
 | `edges.csv` | 7,022 unique undirected ties |
 

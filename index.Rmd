@@ -6,9 +6,9 @@ date: "`r format(Sys.Date(), '%B %d, %Y')`"
 output:
   html_document:
     toc: true
-    toc_float:
-      collapsed: false
-      smooth_scroll: true
+    toc_depth: 2
+    includes:
+      after_body: report-navigation.html
     number_sections: true
     theme: flatly
     highlight: tango
@@ -103,12 +103,14 @@ pcts    <- function(x) paste0(x, "%")   # for values already expressed in percen
 
 ```{r compute, include=FALSE}
 ## ---- data ---------------------------------------------------------------
-node_source <- read_csv("nodes.csv", show_col_types = FALSE) %>%
-  mutate(id = as.character(id))
+node_source <- read_csv("nodes.csv", col_types = cols(id = col_character()),
+                        show_col_types = FALSE)
 nodes <- node_source %>%
   rename(stop_name = name) %>%            # id stays the vertex key
   select(id, stop_name, x, y)
-edges <- read_csv("edges.csv", show_col_types = FALSE)
+edges <- read_csv("edges.csv", col_types = cols(from = col_character(),
+                                               to = col_character()),
+                  show_col_types = FALSE)
 g <- graph_from_data_frame(edges, vertices = nodes, directed = FALSE)
 
 n0   <- vcount(g)
@@ -177,6 +179,8 @@ snaps <- lapply(c(0, 2, 4, 5, 6), function(p) {
 ## ---- trip-level measure -------------------------------------------------
 lcc_ids <- names(which(comp$membership == which.max(comp$csize)))
 pairs   <- replicate(params$pairs, sample(lcc_ids, 2), simplify = FALSE)
+pair_keys <- t(vapply(pairs, sort, character(2)))
+distinct_pair_count <- nrow(unique(pair_keys))
 pair_steps <- 0:25
 
 pair_stats <- function(ord) {
@@ -220,7 +224,7 @@ cross_pair_deg <- cross_pair(pair_deg)
 cross_pair_bet <- cross_pair(pair_bet)
 
 ## ---- merge sensitivity --------------------------------------------------
-nodes_key <- read_csv("nodes.csv", show_col_types = FALSE) %>%
+nodes_key <- node_source %>%
   mutate(key = paste(name, round(x, 3), round(y, 3)))
 merged <- nodes_key %>% group_by(key) %>%
   summarise(id_new = first(id), x = mean(x), y = mean(y), .groups = "drop")
@@ -229,7 +233,9 @@ id_map <- nodes_key %>% left_join(merged %>% select(key, id_new), by = "key") %>
 edges_merged <- edges %>%
   left_join(id_map, by = c("from" = "id")) %>% rename(from_new = id_new) %>%
   left_join(id_map, by = c("to" = "id"))   %>% rename(to_new = id_new) %>%
-  filter(from_new != to_new) %>% distinct(from = from_new, to = to_new)
+  filter(from_new != to_new) %>%
+  transmute(from = pmin(from_new, to_new), to = pmax(from_new, to_new)) %>%
+  distinct()
 g_merged <- graph_from_data_frame(
   edges_merged,
   vertices = merged %>% rename(id = id_new) %>% select(id, x, y),
@@ -238,15 +244,8 @@ g_merged <- graph_from_data_frame(
 merge <- list(
   dropped = nrow(nodes_key) - nrow(merged),
   nodes = vcount(g_merged),
-  ties = nrow(edges_merged),
-  unique_pairs = nrow(distinct(edges_merged, pmin(from, to), pmax(from, to))),
+  ties = ecount(g_merged),
   largest = max(components(g_merged)$csize) / vcount(g_merged)
-)
-
-merge_tbl <- tibble(
-  Measure = c("Stops", "Ties", "Largest component share"),
-  `Raw ids` = c(num(n0), num(ecount(g)), pct(max(comp$csize) / n0, 2)),
-  `Merged`  = c(num(merge$nodes), num(merge$ties), pct(merge$largest, 2))
 )
 
 ## ---- collected results --------------------------------------------------
@@ -263,7 +262,8 @@ st <- list(
   betweenness_matches_csv = sum(abs(node_source$betweenness[match(ids, node_source$id)] - bt) < 1e-12),
   deg4_n = sum(deg >= 4), max_deg_stop = nm[which.max(deg)],
   bt_max = max(bt), bt_top1_share = sum(sort(bt, decreasing = TRUE)[seq_len(ceiling(0.01 * n0))]) / sum(bt),
-  dup_names = sum(duplicated(nm)), n_unique_names = length(unique(nm)),
+  dup_names = sum(duplicated(nm) | duplicated(nm, fromLast = TRUE)),
+  n_unique_names = length(unique(nm)),
   bellevue_id = ids[nm == "Bellevue Transit Center - Bay 6"][1],
   curves = curves, cross = c(cross_deg, cross_bet, cross_rand),
   cross_deg = cross_deg, cross_bet = cross_bet, cross_rand = cross_rand,
@@ -276,14 +276,14 @@ st <- list(
   cross_pair_deg = cross_pair_deg, cross_pair_bet = cross_pair_bet,
   peak_path_deg = peak_path_deg, peak_at_deg = peak_at_deg,
   peak_path_bet = peak_path_bet, peak_at_bet = peak_at_bet,
-  merge = merge, merge_tbl = merge_tbl,
+  merge = merge,
   routes = feed_meta$routes, trips = feed_meta$trips
 )
 ```
 
 # Network resilience at a glance
 
-Seattle's bus and rail schedule links 6,268 stops with 7,022 direct connections.
+The King County Metro schedule links `r num(n0)` stops with `r num(ecount(g))` direct connections.
 This report builds that graph from the King County Metro feed, tests targeted
 removal by degree and betweenness, and compares both with random removal.
 
@@ -297,17 +297,15 @@ cat(sprintf('
 </div>', num(vcount(g)), num(ecount(g)), num(st$cyclomatic), num(st$art_n)))
 ```
 
-<p class="lede">The highest-betweenness stops sit on SR 520. Each has only four
-to seven direct connections.</p>
-
-Removing the highest-degree `r pcts(st$cross_deg)` of stops, about
+Removing the highest-degree `r pcts(st$cross_deg)` of stops, or
 `r num(st$at_cross_deg)`, leaves `r pct(st$lcc_at_cross_deg)` of the original
 stops in the largest component. At 5% removed, the largest component holds
 `r pct(st$lcc_at5)` and the graph has `r num(st$ncomp_at5)` components.
 
-With 83.6% of stops at degree two, the network has few alternate connections.
-Removing a small share of its junctions can fragment the graph without removing
-a single high-degree hub.
+These figures use stop name to break ties between stops with the same degree.
+Ordering those ties by stop ID moves the halfway point to `r pcts(st$tiebreak$halved[2])`.
+The simulation describes connectivity in the published schedule. Passenger counts
+and travel times would be needed to estimate how riders experience a disruption.
 
 # Data and network construction
 
@@ -330,27 +328,21 @@ pair:
 - `edges.csv`: one row per tie with `from` and `to`, stop ids served consecutively
   on at least one trip.
 
-The network is one-mode, undirected and unweighted. A tie means a vehicle travels
-directly between two stops in either direction.
+One link joins two stops served consecutively on at least one scheduled trip.
+The graph treats each link as one step and allows travel along it in either direction.
 
 > Data credit (required by King County). *Transit scheduling, geographic, and
 > real-time data provided by permission of King County.*
 
 ## Stop IDs are the vertex keys
 
-The stop `id` column is what makes a stop unique. The `name` column does not:
-`r num(st$dup_names)` stops share a name with another stop, because agencies split
-one physical stop into separate ids by direction or bay.
+The feed has `r num(n0)` stop IDs and `r num(st$n_unique_names)` names.
+In all, `r num(st$dup_names)` stop IDs share their name with at least one other ID.
+Different bays or directions can carry the same name.
 
-If the graph is built straight from the data frame, `id` becomes the vertex key
-and is then overwritten by `name`, so the graph ends up keyed on a label that
-`r num(st$n_unique_names)` values are competing for. Removing a stop by name then
-removes only one of the stops that carry it. The first version of this report did
-exactly that, and every removal step quietly took out fewer stops than intended.
-
-Everything below keeps `id` as the vertex key and carries the name as a separate
-`stop_name` attribute, which is the distinction between an identifier and a label
-that the rest of the analysis depends on:
+The graph uses `id` to identify each stop and stores its display name in
+`stop_name`. This keeps stops with identical names separate when counting
+neighbors or measuring paths.
 
 ```{r build-graph, eval=FALSE}
 nodes <- read_csv("nodes.csv", show_col_types = FALSE) %>%
@@ -617,8 +609,8 @@ cat(
   metric_group("Reach", tibble(
     label = c("Largest component", "Average shortest path", "Diameter"),
     value = c(pct(st$largest_share, 2),
-              paste(round(st$avg_path, 2), "stops"),
-              paste(st$diameter, "stops"))
+              paste(round(st$avg_path, 2), "links"),
+              paste(st$diameter, "links"))
   )),
   metric_group("Redundancy", tibble(
     label = c("Independent loops", "Cut stops", "Bridge ties",
@@ -677,305 +669,199 @@ ggplot(top_bt, aes(Betweenness, Stop, colour = corridor)) +
         legend.text = element_text(size = 11.5))
 ```
 
-The highest betweenness scores sit along SR 520. `SR 520 & 92nd Avenue Northeast` has betweenness
-`r sprintf("%.3f", st$bt_max)` and degree 6. Six of the top twenty stops are on
+The highest betweenness scores sit along SR 520. SR 520 & 92nd Avenue Northeast
+leads at `r sprintf("%.3f", st$bt_max)`, followed by SR 520 & Evergreen Point Rd.
+Six of the top twenty stops are on
 SR 520. No Link light rail station and no downtown stop appears in the top twenty:
 downtown has dozens of parallel routes, which spreads shortest paths across many
 stops so that no single one is critical. The ranking points to candidate
 chokepoints; the next chapter tests what happens when stops are removed.
 
-## The stops that matter are not the busiest ones
+## Direct neighbors and shortest paths {#the-stops-that-matter-are-not-the-busiest-ones}
 
-```{r fig-broker, fig.width=9, fig.height=5.4, fig.cap="Degree against betweenness. The top-ranked stops have 4 to 7 connections; the highest-degree stop in the network is far below them on betweenness."}
-bs <- tibble(degree = degree(g), bt = V(g)$betweenness,
-             label = V(g)$stop_name, id = V(g)$name) %>%
-  mutate(bt_rank = rank(-bt, ties.method = "first"),
-         key = case_when(bt_rank == 1 ~ "SR 520 & 92nd Avenue Northeast",
-                         bt_rank == 2 ~ "SR 520 & Evergreen Point Rd",
-                         id == st$bellevue_id ~ "Bellevue Transit Center, Bay 6",
-                         TRUE ~ NA_character_),
-         display_degree = degree + case_when(bt_rank == 4 ~ -0.13,
-                                             bt_rank == 5 ~ 0.13,
-                                             TRUE ~ 0))
+Degree counts a stop's direct neighbors. Betweenness measures how often a stop lies
+between other stops on their shortest paths. The five highest scores occur at stops
+with `r min(deg[order(bt, decreasing = TRUE)[1:5]])` to
+`r max(deg[order(bt, decreasing = TRUE)[1:5]])` direct neighbors.
+The most connected stop has `r max(deg)`. The [ranking above](#betweenness-ranks-the-corridor-chokepoints)
+lists the highlighted stops by name.
 
-ggplot(bs, aes(display_degree, bt)) +
-  geom_point(data = bs %>% filter(bt_rank > 5),
-             aes(fill = "Other stops"), shape = 21,
-             colour = "white", size = 1.0, stroke = 0.15,
-             alpha = 0.38, position = position_jitter(width = 0.16, height = 0)) +
-  geom_point(data = bs %>% filter(bt_rank <= 5),
-             aes(fill = "Top five by betweenness"), shape = 21,
-             colour = pal$ink, size = 3.1, stroke = 0.7) +
-  geom_text_repel(data = bs %>% filter(bt_rank <= 2 | id == st$bellevue_id),
-                  aes(label = case_when(
-                    bt_rank == 1 ~ "1  SR 520 & 92nd Ave NE",
-                    bt_rank == 2 ~ "2  SR 520 & Evergreen Point Rd",
-                    TRUE ~ paste0(bt_rank, "  Bellevue Transit Center")
-                  )),
-                  size = 3.7, colour = pal$ink, min.segment.length = 0,
-                  segment.colour = pal$muted, segment.size = 0.3,
-                  box.padding = 0.65, point.padding = 0.35,
-                  direction = "y", max.overlaps = Inf, seed = params$seed) +
-  scale_fill_manual(values = c("Other stops" = "#AAB9BF",
-                               "Top five by betweenness" = pal$orange), name = NULL,
-                    breaks = c("Other stops", "Top five by betweenness")) +
-  scale_y_continuous(labels = function(x) sprintf("%.2f", x), trans = "sqrt",
-                     breaks = c(0, 0.01, 0.05, 0.10, 0.15, 0.20),
-                     expand = expansion(mult = c(0, 0.04))) +
-  scale_x_continuous(breaks = c(1, 2, 4, 6, 8, 10, 12, 14),
-                     expand = expansion(mult = c(0.03, 0.06))) +
-  labs(title = "The stops that matter most are not the busiest ones",
-       subtitle = paste0("The top 1% carry ", pct(st$bt_top1_share, 0),
-                         "; orange marks the five highest scores."),
-       x = "Direct connections (degree)", y = "Betweenness (square-root scale)",
-       caption = paste(credit, "Small horizontal offsets separate overlapping top-five points.", sep = "\n")) +
-  guides(fill = guide_legend(override.aes = list(shape = 21, size = 3.5,
-                                                colour = pal$ink, alpha = 1))) +
-  theme_report(base_size = 15) +
-  theme(legend.text = element_text(size = 11.5),
-        legend.key.width = unit(24, "pt"))
+<div class="broker-key" role="group" aria-label="Figure legend"><span><i class="highlight" aria-hidden="true"></i>Five highest betweenness scores</span><span><i class="sample" aria-hidden="true"></i>Other stops</span></div>
+
+```{r fig-broker, echo=FALSE, fig.width=6.6, fig.height=3.8, fig.alt="Scatterplot of direct neighbors against betweenness. The five orange diamonds fall between four and seven neighbors. The highest degree is fourteen.", fig.cap="Each mark is one stop. Marks are spread slightly left and right within each neighbor count so the five diamonds can be seen separately."}
+scores <- tibble(neighbors = as.integer(deg), score = as.numeric(bt))
+highlighted <- scores %>%
+  slice_max(score, n = 5, with_ties = FALSE) %>%
+  group_by(neighbors) %>%
+  mutate(display_x = neighbors + (row_number() - (n() + 1) / 2) * 0.58) %>%
+  ungroup()
+
+ggplot(scores, aes(neighbors, score)) +
+  geom_point(data = scores %>% arrange(desc(score)) %>% slice_tail(n = nrow(scores) - 5L),
+             position = position_jitter(width = 0.14, height = 0, seed = params$seed),
+             shape = 16, size = 1.25, colour = "#718795", alpha = 0.44) +
+  geom_point(data = highlighted, aes(x = display_x),
+             shape = 23, size = 3.8, stroke = 0.85, colour = "#483017", fill = pal$orange) +
+  scale_x_continuous(breaks = c(1, 2, 4, 6, 8, 10, 12, 14)) +
+  scale_y_continuous(breaks = seq(0, 0.2, 0.05), labels = label_number(accuracy = 0.01),
+                     expand = expansion(mult = c(0.025, 0.08))) +
+  labs(x = "Direct neighbors", y = "Betweenness (normalized)") +
+  theme_report(base_size = 16) +
+  theme(axis.text = element_text(colour = pal$ink2),
+        panel.grid.major.x = element_line(colour = pal$grid, linewidth = 0.3))
 ```
 
-`Bellevue Transit Center - Bay 6` has degree 2 but ranks ninth by betweenness.
-The top 1% of stops carry
-`r pct(st$bt_top1_share, 0)` of all betweenness.
+The top 1% of stops account for `r pct(st$bt_top1_share, 0)` of total betweenness
+in this schedule. Chapter 5 looks at how much of the graph stays connected as stops
+are removed.
 
 # Testing stop removal
 
-The experiment removes stops in 1% steps up to 50%. It compares random removal
-across `r num(params$random_trials)` trials with degree and betweenness rankings
-computed on the intact network. Each targeted strategy keeps that ranking as
-stops are removed. After each step, the report records the largest remaining
-component as a share of the original stop count. The random ribbon spans the
-2.5th to 97.5th percentiles across trials. It describes variation between these
-simulations, not uncertainty about a real-world failure rate.
+How many stops can still reach one another after a disruption? At each step, the model counts the stops in the **largest connected group**. Its denominator stays at the original `r num(n0)` stops, including those already removed.
 
-```{r fig-resilience, fig.width=9, fig.height=5.8, fig.cap="Share of original stops in the largest connected component. The shaded area spans the 2.5th to 97.5th percentiles across random removal trials."}
-long <- st$curves %>%
+The chart follows three existing scenarios in steps of one percentage point. The degree and betweenness scenarios use rankings from the intact graph throughout. The random curve averages `r num(params$random_trials)` independent trials.
+
+```{r fig-resilience, fig.width=7.2, fig.height=4.6, fig.alt="Three curves show the share of the original stops still in the largest group. Each dot marks an observed value at or below half. The table gives the exact crossings.", fig.cap="The dashed horizontal rule marks half of the original stops. The gray band spans the middle 95% of random trials at each step."}
+scenarios <- c("Degree", "Betweenness", "Random")
+scenario_colours <- c(Degree = "#B34638", Betweenness = "#176D79", Random = "#47566A")
+scenario_lines <- c(Degree = "solid", Betweenness = "longdash", Random = "dotdash")
+curves_long <- st$curves %>%
   select(pct, Degree = degree, Betweenness = betweenness, Random = random) %>%
-  pivot_longer(-pct, names_to = "strategy", values_to = "value") %>%
-  mutate(strategy = factor(strategy, levels = c("Degree", "Betweenness", "Random")))
+  pivot_longer(-pct, names_to = "scenario", values_to = "share") %>%
+  mutate(scenario = factor(scenario, levels = scenarios))
 
-threshold_labels <- tibble(
-  pct = unname(st$cross),
-  strategy = factor(c("Degree", "Betweenness", "Random"),
-                    levels = c("Degree", "Betweenness", "Random")),
-  label = paste0(c("Degree", "Betweenness", "Random"),
-                 " ", unname(st$cross), "%"),
-  label_y = c(1.045, 1.0, 0.955)
-)
+# Select the first observed crossing, preserving its actual measured share.
+crossings <- curves_long %>%
+  filter(share <= 0.5) %>%
+  group_by(scenario) %>%
+  slice_min(pct, n = 1, with_ties = FALSE) %>%
+  ungroup()
 
 ggplot() +
-  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0.5,
-           fill = pal$coral, alpha = 0.05) +
-  annotate("text", x = 32, y = 0.445, label = "half of the original stops",
-           colour = pal$coral, size = 3.1, hjust = 0, fontface = "italic") +
-  geom_ribbon(data = long %>% filter(strategy == "Random"),
-              aes(pct, ymin = st$curves$random_lo, ymax = st$curves$random_hi),
-              fill = pal$muted, alpha = 0.18) +
-  geom_line(data = long, aes(pct, value, colour = strategy), linewidth = 1.25) +
-  geom_vline(xintercept = st$cross, colour = c(pal$coral, pal$teal, pal$muted),
-             linetype = "22", linewidth = 0.4) +
-  geom_point(data = threshold_labels, aes(pct, y = 0.5, colour = strategy),
-             size = 2.4, show.legend = FALSE) +
-  geom_text(data = threshold_labels,
-            aes(pct, label_y, label = label, colour = strategy),
-            hjust = -0.08, size = 3.1, fontface = "bold",
-            show.legend = FALSE) +
-  scale_colour_manual(values = c(Degree = pal$coral, Betweenness = pal$teal,
-                                 Random = pal$muted), name = NULL) +
-  scale_y_continuous(labels = percent_format(accuracy = 1), limits = c(0, 1.08),
-                     breaks = seq(0, 1, 0.25)) +
-  scale_x_continuous(breaks = seq(0, 50, 10), expand = expansion(mult = c(0.01, 0.01))) +
-  labs(title = "Degree targeting cuts the largest component fastest",
-       subtitle = "Share of original stops that remain in the largest connected piece.",
-       x = "Stops removed (%)", y = "Largest connected piece", caption = credit) +
-  theme_report(base_size = 15) +
-  theme(panel.grid.major.x = element_line(colour = pal$grid, linewidth = 0.32))
+  geom_ribbon(data = st$curves, aes(pct, ymin = random_lo, ymax = random_hi),
+              fill = "#CDD4DC", alpha = 0.75) +
+  geom_hline(yintercept = 0.5, colour = "#627482", linetype = "dashed") +
+  geom_line(data = curves_long, aes(pct, share, colour = scenario, linetype = scenario),
+            linewidth = 1.1) +
+  geom_point(data = crossings, aes(pct, share, fill = scenario),
+             shape = 21, colour = "white", stroke = 0.7, size = 3.6,
+             show.legend = FALSE) +
+  scale_colour_manual(name = NULL, values = scenario_colours) +
+  scale_linetype_manual(name = NULL, values = scenario_lines) +
+  scale_fill_manual(values = scenario_colours) +
+  scale_y_continuous(labels = label_percent(accuracy = 1), breaks = seq(0, 1, 0.25),
+                     limits = c(0, 1), expand = expansion(mult = c(0.015, 0.02))) +
+  scale_x_continuous(labels = label_number(suffix = "%"), breaks = breaks_pretty(6)) +
+  labs(x = "Share of stops removed", y = "Original stops in largest group") +
+  theme_report(base_size = 16) +
+  theme(legend.key.width = grid::unit(32, "pt"), legend.text = element_text(colour = pal$ink))
 ```
 
-For this network, the degree ranking reaches the 50% threshold before
-betweenness or random removal:
+The dots mark the **first measured step at or below half**. A curve can drop past the reference line in a single step. The random crossing uses the mean curve across trials.
 
-- Degree-targeted removal halves the network at
-  `r pcts(st$cross_deg)` removed, and leaves `r pct(st$lcc_at5)` in the largest
-  piece at 5%.
-- Betweenness-targeted removal halves it at `r pcts(st$cross_bet)`.
-- Random removal halves it at `r pcts(st$cross_rand)`. The average degree is
-  `r sprintf("%.2f", st$deg_mean)`, so most stops have few alternate links.
+```{r crossing-values, echo=FALSE}
+crossings %>%
+  transmute(Scenario = scenario, Removed = paste0(pct, "%"),
+            `Original stops in largest group` = scales::percent(share, accuracy = 0.1)) %>%
+  kable(align = c("l", "r", "r"))
+```
 
-The exact degree threshold depends on how stops tied at the same degree are
-ordered.
+When several stops have the same degree, their order affects the result. The sensitivity check below repeats the degree scenario with three ways of resolving ties.
 
 ```{r tie-break, echo=FALSE}
-st$tiebreak %>% kable(align = c("l", "r", "r"), digits = 3,
-  col.names = c("Tie-break on the degree attack", "Halved at (%)", "Largest piece at 5%"))
+st$tiebreak %>%
+  transmute(`Order for tied stops` = ordering,
+            `Removed at crossing` = paste0(halved, "%"),
+            `Largest group at 5% removed` = scales::percent(at5, accuracy = 0.1)) %>%
+  kable(align = c("l", "r", "r"))
 ```
 
 ## Component sizes after degree removal
 
-The test that removes stops by degree breaks the graph into components of different sizes. The
-figure compares the largest 100 components at four removal levels. Its shared
-logarithmic scale keeps fragments of one stop visible beside the large pieces.
+Each bar accounts for all `r num(n0)` original stops. Read from the left to see how much of the network remains in a single group. The middle segment counts stops still present in smaller groups. The segment on the right counts removed stops.
 
-```{r fig-panels, fig.width=9, fig.height=6.2, fig.cap="Each panel ranks component sizes after degree removal. The panels share a logarithmic vertical scale."}
-frag <- bind_rows(lapply(st$snaps, function(s) {
-  tibble(rank = seq_len(min(100, length(s$sizes))),
-         size = head(s$sizes, 100),
-         removed = factor(paste0(s$pct, "%"),
-                          levels = paste0(c(0, 2, 4, 5, 6), "%")))
-}))
+```{r fig-panels, fig.width=7.2, fig.height=4.0, fig.alt="Five horizontal bars show the largest group shrinking and other surviving groups growing as more stops are removed. At five percent removal, about 31 percent of original stops remain in the largest group.", fig.cap="The zero row shows the original network. All five bars use the same denominator."}
+component_parts <- bind_rows(lapply(st$snaps, function(s) {
+  remaining <- sum(s$sizes)
+  tibble(step = paste0(s$pct, "%"), `Largest group` = max(s$sizes),
+         `Other groups` = remaining - max(s$sizes), Removed = n0 - remaining)
+})) %>%
+  mutate(step = factor(step, levels = rev(step))) %>%
+  pivot_longer(-step, names_to = "part", values_to = "stops") %>%
+  mutate(part = factor(part, levels = c("Largest group", "Other groups", "Removed")),
+         share = stops / n0)
 
-frag_panels <- frag %>%
-  filter(removed %in% c("2%", "4%", "5%", "6%"))
-top_components <- frag_panels %>%
-  filter(removed == "5%", rank <= 3) %>%
-  mutate(label = paste0("#", rank, ": ", comma(size)),
-         label_x = rank + 5)
-
-ggplot(frag_panels, aes(rank, size, group = removed)) +
-  geom_line(colour = pal$teal, linewidth = 1.1, alpha = 0.9) +
-  geom_point(data = top_components, colour = pal$coral, size = 2.2) +
-  geom_text(data = top_components, aes(x = label_x, label = label),
-            hjust = 0, size = 3.1, colour = pal$ink) +
-  facet_wrap(~removed, ncol = 2) +
-  scale_x_continuous(breaks = c(1, 10, 25, 50, 75, 100),
-                     limits = c(1, 100), expand = expansion(mult = c(0.01, 0.03))) +
-  scale_y_log10(labels = label_comma(), breaks = c(1, 10, 100, 1000, 10000)) +
-  labs(title = "Degree removal creates many small components",
-       subtitle = "Compare one removal level at a time; all panels use the same log scale.",
-       x = "Component rank", y = "Stops in component (log scale)",
-       caption = paste(credit, "\nPanels show 2%, 4%, 5%, and 6% removed. Removal ties are broken by stop name.")) +
-  theme_report(base_size = 14) +
-  theme(panel.grid.major.x = element_blank(),
-        strip.text = element_text(colour = pal$ink, face = "bold", size = 12),
-        strip.background = element_rect(fill = "#EFF4F6", colour = NA))
+ggplot(component_parts, aes(share, step, fill = part)) +
+  geom_col(position = position_stack(reverse = TRUE), width = 0.62,
+           colour = "white", linewidth = 0.3, orientation = "y") +
+  geom_text(data = component_parts %>% filter(part == "Largest group"),
+            aes(x = share / 2, label = scales::percent(share, accuracy = 1)),
+            colour = "white", size = 4, fontface = "bold") +
+  scale_fill_manual(name = NULL, values = c("Largest group" = "#176D79",
+                    "Other groups" = "#9DC8CA", Removed = "#635E6B")) +
+  scale_x_continuous(breaks = seq(0, 1, 0.25), labels = label_percent(accuracy = 1),
+                     expand = expansion(mult = c(0.01, 0.02))) +
+  labs(x = "Share of original stops", y = "Removed") +
+  theme_report(base_size = 16) +
+  theme(panel.grid.major.y = element_blank(), legend.text = element_text(colour = pal$ink))
 ```
 
-At 5% removed, the graph has `r num(st$ncomp_at5)` components, with a median size
-of `r st$median_comp_at5` stops. The largest has `r num(st$largest_at5)` stops;
-the next two have `r num(st$second_at5)` and `r num(st$third_at5)`.
+At 5% removed, the `r num(st$ncomp_at5)` surviving groups range in size from a single stop to `r num(st$largest_at5)`. The next two largest contain `r num(st$second_at5)` and `r num(st$third_at5)` stops. The median group has `r st$median_comp_at5` stops.
 
 ## Sampled pair connectivity and path length
 
-Largest-component size is a graph-level measure. I also sampled
-`r params$pairs` distinct endpoint pairs
-from the original largest component and reused those same pairs at every removal
-step. I recorded the share still connected and the average shortest path among
-those that remain. This is a structural proxy: it does not model departure times,
-service frequency, transfer rules, direction, or in-vehicle time.
+I drew `r num(params$pairs)` pairs independently from the original largest group, choosing two different stops for each pair. Both scenarios follow the same sample. A pair counts as disconnected if an endpoint disappears or the two stops fall into different groups. This section covers the degree and betweenness scenarios.
 
-```{r fig-paths, fig.width=9.4, fig.height=5.8, fig.cap="The left panel tracks sampled stop pairs that remain connected. The right panel shows mean path length among pairs still connected; shading covers the middle half of observed lengths."}
-pd <- tibble(pct = st$pair_steps,
-             deg_conn = st$pair_deg[, "share_connected"],
-             bet_conn = st$pair_bet[, "share_connected"],
-             deg_path = st$pair_deg[, "avg_path"],
-             deg_q25 = st$pair_deg[, "path_q25"],
-             deg_q75 = st$pair_deg[, "path_q75"],
-             bet_path = st$pair_bet[, "avg_path"])
-pd$bet_q25 <- st$pair_bet[, "path_q25"]
-pd$bet_q75 <- st$pair_bet[, "path_q75"]
-keep <- pd$pct <= 15
-panels <- c("Pairs still connected (%)", "Path length (stops)")
-
-pl <- bind_rows(
-  pd %>% filter(keep) %>% transmute(pct, strategy = "Degree",
-                                    panel = "Pairs still connected (%)", value = deg_conn * 100,
-                                    q25 = NA_real_, q75 = NA_real_),
-  pd %>% filter(keep) %>% transmute(pct, strategy = "Betweenness",
-                                    panel = "Pairs still connected (%)", value = bet_conn * 100,
-                                    q25 = NA_real_, q75 = NA_real_),
-  pd %>% filter(keep, deg_conn > 0.02) %>% transmute(pct, strategy = "Degree",
-                                    panel = "Path length (stops)", value = deg_path,
-                                    q25 = deg_q25, q75 = deg_q75),
-  pd %>% filter(keep, bet_conn > 0.02) %>% transmute(pct, strategy = "Betweenness",
-                                    panel = "Path length (stops)", value = bet_path,
-                                    q25 = bet_q25, q75 = bet_q75)
+```{r fig-paths, fig.width=7.2, fig.height=6.7, fig.alt="Two stacked panels share the same horizontal scale. The first shows how many sampled pairs stay connected. The second shows mean distance in links among connected pairs. Shading marks the middle half of their distances.", fig.cap="Top panel: share of all sampled pairs still connected. Bottom panel: average distance among connected pairs, with the 25th to 75th percentile shaded for each scenario. Horizontal rules mark 50% and the original sample mean, respectively."}
+distance_rows <- bind_rows(
+  as_tibble(st$pair_deg) %>% mutate(scenario = "Degree"),
+  as_tibble(st$pair_bet) %>% mutate(scenario = "Betweenness")
 ) %>%
-  mutate(panel = factor(panel, levels = panels),
-         strategy = factor(strategy, levels = c("Degree", "Betweenness")))
+  group_by(scenario) %>%
+  mutate(pct = st$pair_steps) %>%
+  ungroup() %>%
+  filter(pct <= 15)
 
-thresholds <- tibble(
-  pct = c(st$cross_pair_deg, st$cross_pair_bet),
-  strategy = factor(c("Degree", "Betweenness"), levels = c("Degree", "Betweenness")),
-  panel = factor(panels[1], levels = panels),
-  y = 94,
-  label = paste0(c("Degree", "Betweenness"), ": ", pct, "%")
-) %>% filter(!is.na(pct))
-
-peaks <- tibble(
-  pct = c(st$peak_at_deg, st$peak_at_bet),
-  strategy = factor(c("Degree", "Betweenness"), levels = c("Degree", "Betweenness")),
-  value = c(st$peak_path_deg, st$peak_path_bet),
-  panel = factor(panels[2], levels = panels),
-  label = paste0("Peak ", round(value), " stops at ", pct, "%")
-)
+panel_names <- c("1. Pairs still connected (%)", "2. Mean distance (links)")
+sample_baseline <- st$pair_deg[1, "avg_path"]
+coverage <- distance_rows %>% transmute(scenario, pct, panel = panel_names[1],
+                                        value = share_connected * 100)
+distance <- distance_rows %>% filter(share_connected > 0.02) %>%
+  transmute(scenario, pct, panel = panel_names[2], value = avg_path,
+            lower = path_q25, upper = path_q75)
+references <- tibble(panel = panel_names, value = c(50, sample_baseline))
 
 ggplot() +
-  geom_ribbon(data = pl %>% filter(panel == panels[2]),
-              aes(pct, ymin = q25, ymax = q75, fill = strategy),
+  geom_ribbon(data = distance, aes(pct, ymin = lower, ymax = upper, fill = scenario),
               alpha = 0.15, colour = NA) +
-  geom_hline(data = tibble(panel = factor(panels[1], levels = panels), y = 50),
-             aes(yintercept = y), colour = pal$muted, linetype = "22",
-             linewidth = 0.45) +
-  geom_hline(data = tibble(panel = factor(panels[2], levels = panels),
-                           y = st$avg_path),
-             aes(yintercept = y), colour = pal$muted, linetype = "22",
-             linewidth = 0.45) +
-  geom_vline(data = thresholds, aes(xintercept = pct, colour = strategy),
-             linetype = "22", linewidth = 0.45, alpha = 0.75) +
-  geom_line(data = pl, aes(pct, value, colour = strategy), linewidth = 1.0,
-            na.rm = TRUE) +
-  geom_point(data = pl, aes(pct, value, colour = strategy), size = 1.2,
-             na.rm = TRUE) +
-  geom_point(data = peaks, aes(pct, value, colour = strategy), size = 2.4) +
-  geom_text_repel(data = thresholds, aes(pct, y, label = label, colour = strategy),
-                  direction = "y", hjust = 0, nudge_x = 0.35,
-                  size = 2.9, segment.colour = NA, show.legend = FALSE) +
-  geom_text_repel(data = peaks, aes(pct, value, label = label, colour = strategy),
-                  direction = "y", nudge_y = 8, size = 2.9,
-                  segment.colour = pal$muted, show.legend = FALSE) +
-  facet_wrap(~panel, nrow = 1, scales = "free_y") +
-  scale_colour_manual(values = c(Degree = pal$coral, Betweenness = pal$teal), name = NULL) +
-  scale_fill_manual(values = c(Degree = pal$coral, Betweenness = pal$teal), guide = "none") +
-  scale_x_continuous(breaks = seq(0, 15, 5)) +
-  scale_y_continuous(labels = label_number(accuracy = 1)) +
-  labs(title = "Sampled pairs can disconnect before the largest component halves",
-       subtitle = paste(params$pairs,
-                        "fixed stop pairs are followed through each removal step."),
-       x = "Stops removed (%)", y = NULL,
-       caption = paste(credit,
-                       "\nLeft dashed line: half of pairs. Right dashed line: original mean.",
-                       "Shading: middle half of path lengths.")) +
-  theme_report(base_size = 15) +
-  theme(panel.grid.major.x = element_line(colour = pal$grid, linewidth = 0.32),
-        strip.text = element_text(colour = pal$ink, face = "bold", size = 12, hjust = 0,
-                                  margin = margin(b = 7)),
-        strip.background = element_rect(fill = "#EFF4F6", colour = NA),
-        legend.text = element_text(size = 11.5),
-        legend.key.width = unit(24, "pt"))
+  geom_hline(data = references, aes(yintercept = value),
+             colour = "#627482", linetype = "dotted") +
+  geom_line(data = bind_rows(coverage, distance),
+            aes(pct, value, colour = scenario, linetype = scenario), linewidth = 1.15) +
+  facet_wrap(~panel, ncol = 1, scales = "free_y") +
+  scale_colour_manual(name = NULL, values = scenario_colours) +
+  scale_linetype_manual(name = NULL, values = scenario_lines) +
+  scale_fill_manual(values = scenario_colours, guide = "none") +
+  scale_x_continuous(breaks = seq(0, 15, 3), labels = label_number(suffix = "%")) +
+  labs(x = "Share of stops removed", y = NULL) +
+  theme_report(base_size = 16) +
+  theme(legend.key.width = grid::unit(32, "pt"), legend.text = element_text(colour = pal$ink),
+        strip.background = element_rect(fill = "#EDF3F4", colour = NA),
+        strip.text = element_text(hjust = 0, face = "bold", colour = pal$ink))
 ```
 
-I did not calculate this measure for random removal. Under degree removal, only
-`r pct(st$pair_deg_4)` of sampled pairs remain connected at 4% removed and
-`r pct(st$pair_deg_5)` at 5%. The share falls below half at
-`r pcts(st$cross_pair_deg)`. At that point, the largest component still holds
-`r pct(st$curves$degree[st$cross_pair_deg + 1])` of the original stops.
+At 5% removed in the degree scenario, `r num(round(params$pairs * st$pair_deg_5))` of `r num(params$pairs)` sampled pairs still connect, or `r pct(st$pair_deg_5)`. This answers a different question from counting all stops in the largest group.
 
-Mean path length starts at `r round(st$avg_path, 0)` stops. It peaks at about
-`r round(st$peak_path_bet, 0)` stops under betweenness removal and
-`r round(st$peak_path_deg, 0)` under degree removal. The shaded bands show the
-middle half of sampled pair distances. After distant pairs disconnect, the mean
-falls, so read it alongside the declining share of pairs still connected.
-Together, these results describe the graph that uses raw stop IDs. The next
-section checks whether merging duplicate IDs changes its overall structure.
+One link is one move between adjacent stops. The sample starts at an average of `r round(sample_baseline, 1)` links per pair. A mean can fall when longer pairs drop out of the sample. To keep the remaining sample size visible in the interpretation, the lower panel ends each curve once at most 2% of pairs remain connected (`r floor(params$pairs * 0.02)` or fewer here). The upper panel continues to show all sampled pairs.
+
+The next section checks how the choice of stop ID changes the size of the graph.
 
 # Sensitivity check: does merging stop IDs change the result?
 
-The counts above use raw stop ids, but agencies often split one physical stop into
-several ids by direction or bay. The usual merging key, `parent_station`, is blank
-for all `r num(vcount(g))` stops in this feed, so I merged stops with the same
-name and the same coordinates rounded to three decimal places.
+Different bays or directions can have separate stop IDs. To see how this affects
+the counts, I grouped IDs that share a name, latitude and longitude after rounding
+the coordinates to three decimal places. I dropped links within a group and
+counted each pair of groups once, in either direction.
 
 ```{r merge-check, echo=FALSE, results='asis'}
 comparison_card <- function(title, raw, merged, note) {
@@ -990,8 +876,7 @@ cat(
   comparison_card("Stops", num(vcount(g)), num(st$merge$nodes),
                   paste(num(st$merge$dropped), "duplicate IDs grouped")),
   comparison_card("Direct ties", num(ecount(g)), num(st$merge$ties),
-                  paste(num(st$merge$unique_pairs),
-                        "unique undirected pairs after reversed duplicates are collapsed")),
+                  "Each pair of stops counts once"),
   comparison_card("Largest component",
                   pct(st$largest_share, 2), pct(st$merge$largest, 2),
                   "Share of stops in the largest connected piece"),
@@ -999,12 +884,9 @@ cat(
 )
 ```
 
-The largest component and the corridor chokepoints remain nearly unchanged under
-this grouping. The main connectivity result is stable, even though the merged
-graph has fewer vertices and ties.
-
-I keep the raw-id network as the primary analysis because it is the feed's own
-unit, and treat the merged network as a robustness check.
+The largest connected component contains `r pct(st$largest_share, 2)` of raw stop
+IDs and `r pct(st$merge$largest, 2)` of grouped stops. This comparison measures
+the intact network. The rankings and removal experiments use the original IDs.
 
 # Scope and limits
 
@@ -1042,7 +924,7 @@ unit, and treat the merged network as a robustness check.
 <article class="takeaway-card">
 <h3>Junction count matters</h3>
 <p>Removing high-degree stops fragments this graph faster than random removal. The exact threshold depends on how tied degrees are ordered.</p>
-<a href="#stop-removal-stress-tests">See the removal results</a>
+<a href="#testing-stop-removal">See the removal results</a>
 </article>
 <article class="takeaway-card">
 <h3>Corridor position matters</h3>
@@ -1058,8 +940,8 @@ unit, and treat the merged network as a robustness check.
 
 # Reproducibility
 
-Every number quoted above is computed in this document. Sixteen checks compare
-key graph counts and results with expected values; knitting stops if one fails.
+These checks compare the graph with the saved feed tables and verify results
+for this feed version. The report build stops if a check fails.
 
 ```{r audit-setup, include=FALSE}
 audit <- list()
@@ -1085,6 +967,12 @@ expect("betweenness attack halves at (%)", st$cross_bet, 12)
 expect("largest piece at 5%", round(st$lcc_at5, 2), 0.31)
 expect("components at 5%", st$ncomp_at5, 277)
 expect("merged nodes", st$merge$nodes, 5388)
+expect("unique merged ties", st$merge$ties, 6682)
+expect("loops or parallel edges in merged graph", as.integer(!is_simple(g_merged)), 0)
+expect("merged largest component share", round(st$merge$largest, 4), 0.9946)
+expect("valid sampled pairs with two different stops",
+       sum(pair_keys[, 1] != pair_keys[, 2] & pair_keys[, 1] %in% lcc_ids &
+             pair_keys[, 2] %in% lcc_ids), params$pairs)
 ```
 
 ```{r audit, echo=FALSE, results='asis'}
@@ -1103,6 +991,9 @@ print(kable(show, align = c("l", "r", "r", "l"),
             col.names = c("Check", "Expected", "Found", "Status")))
 cat('</details>\n')
 ```
+
+The `r num(params$pairs)` sampled pairs contain `r num(distinct_pair_count)`
+distinct unordered pairs in this build.
 
 # Sources and credits
 
