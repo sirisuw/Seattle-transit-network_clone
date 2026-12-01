@@ -26,8 +26,8 @@ journey data.
 
 The interactive stop map can switch between the full county and the SR 520
 corridor, show or hide direct links, and display a stop's ID, degree, and
-betweenness when clicked. Close top-ranked stops are grouped into orange count
-markers; clicking a group zooms in until the stops separate. The map uses
+betweenness when clicked. The orange count marker opens the SR 520 view, and the stop picker shows details
+for each of the five highest scores. The map uses
 MapLibre GL JS and OpenStreetMap tiles, so it needs an internet connection.
 
 The reference project collects live vehicle positions, trip updates, and alerts
@@ -49,6 +49,7 @@ counts the links along the shortest path between two stops.
 | `build_data.R` | Rebuilds the network CSVs from a GTFS ZIP |
 | `feed_metadata.csv` | Feed version, dates, route count, and trip count |
 | `report.css` | Report styles |
+| `report-map.js` | Map controls, layers, and stop lookup |
 | `report-navigation.html` | Chapter navigation and scroll tracking |
 | `nodes.csv` | 6,268 stops: id, name, coordinates, degree, betweenness |
 | `edges.csv` | 7,022 unique undirected ties |
@@ -59,7 +60,7 @@ counts the links along the shortest path between two stops.
 
 Install R, Pandoc, and these R packages: `readr`, `dplyr`, `tidyr`, `tibble`,
 `knitr`, `igraph`, `ggplot2`, `ggraph`, `ggrepel`, `scales`, `jsonlite`,
-and `rmarkdown`. Use the Pandoc bundled with RStudio or make a standalone
+`htmltools`, and `rmarkdown`. Use the Pandoc bundled with RStudio or make a standalone
 Pandoc installation available on your command path.
 
 From the repository root, run:

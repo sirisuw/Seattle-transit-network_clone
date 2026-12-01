@@ -365,12 +365,10 @@ nd <- tibble(x = V(g)$x, y = V(g)$y, deg = degree(g),
   mutate(top5 = rank(-bt, ties.method = "first") <= 5)
 ```
 
-Each point stays at its stop's recorded coordinates. Colour shows direct
-connections and size shows betweenness. Orange marks the five highest-betweenness
-stops. When close stops overlap, a numbered circle groups them; click it to zoom
-in and separate them. Click an individual stop to see its ID and measures. Use
-the SR 520 button to focus on that corridor. Links start off so they do not hide
-the stops at a county-wide zoom.
+Start with the whole network or focus on SR 520 to see the five highest ranked
+stops by betweenness. Select a dot or use the stop picker below the map to read
+its name and measures. Open the map key for an explanation of the colors and
+sizes.
 
 ```{r interactive-network-map, echo=FALSE, results='asis'}
 node_features <- lapply(seq_len(nrow(nd)), function(i) {
@@ -403,148 +401,61 @@ edge_geojson <- jsonlite::toJSON(list(type = "FeatureCollection",
     properties = list()))),
                                  auto_unbox = TRUE, na = "null", digits = 7)
 
-map_js <- paste0(
-  "(() => {\n",
-  "  const stopData = ", as.character(node_geojson), ";\n",
-  "  const topData = ", as.character(top_geojson), ";\n",
-  "  const edgeData = ", as.character(edge_geojson), ";\n",
-  "  const map = new maplibregl.Map({\n",
-  "    container: 'network-map', center: [-122.25, 47.52], zoom: 8,\n",
-  "    cooperativeGestures: true,\n",
-  "    style: { version: 8, glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',\n",
-  "      sources: { osm: { type: 'raster', tileSize: 256,\n",
-  "      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],\n",
-  "      attribution: '&copy; OpenStreetMap contributors' } },\n",
-  "      layers: [{ id: 'osm', type: 'raster', source: 'osm',\n",
-  "        paint: { 'raster-saturation': -0.7, 'raster-opacity': 0.82 } }] }\n",
-  "  });\n",
-  "  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');\n",
-  "  const nodeLayer = document.getElementById('network-show-stops');\n",
-  "  const edgeLayer = document.getElementById('network-show-links');\n",
-  "  const topLayer = document.getElementById('network-show-top-five');\n",
-  "  map.on('load', () => {\n",
-  "    map.addSource('network-stops', { type: 'geojson', data: stopData });\n",
-  "    map.addSource('network-links', { type: 'geojson', data: edgeData });\n",
-  "    map.addSource('network-top-stops', { type: 'geojson', data: topData,\n",
-  "      cluster: true, clusterRadius: 26, clusterMaxZoom: 15 });\n",
-  "    map.addLayer({ id: 'network-links', type: 'line', source: 'network-links',\n",
-  "      layout: { visibility: 'none' },\n",
-  "      paint: { 'line-color': '#597986', 'line-opacity': 0.34,\n",
-  "        'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.45, 12, 1.25] } });\n",
-  "    map.addLayer({ id: 'network-stops', type: 'circle', source: 'network-stops',\n",
-  "      filter: ['==', ['get', 'top5'], false],\n",
-  "      paint: {\n",
-  "        'circle-radius': ['interpolate', ['linear'], ['sqrt', ['get', 'betweenness']],\n",
-  "          0, 1.5, ", format(sqrt(max(nd$bt)), digits = 8), ", 4.8],\n",
-  "        'circle-color': ['step', ['get', 'degree'], '#8FC3CB', 3, '#1F7A8C',\n",
-  "          5, '#E0A93B', 9, '#D9614C'],\n",
-  "        'circle-opacity': 0.82, 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 0.25 } });\n",
-  "    map.addLayer({ id: 'network-top-clusters', type: 'circle', source: 'network-top-stops',\n",
-  "      filter: ['has', 'point_count'],\n",
-  "      paint: { 'circle-radius': ['step', ['get', 'point_count'], 7, 3, 8.5],\n",
-  "        'circle-color': '#F28E2B', 'circle-opacity': 1,\n",
-  "        'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 1.5 } });\n",
-  "    map.addLayer({ id: 'network-top-cluster-count', type: 'symbol', source: 'network-top-stops',\n",
-  "      filter: ['has', 'point_count'],\n",
-  "      layout: { 'text-field': ['get', 'point_count_abbreviated'],\n",
-  "        'text-font': ['Open Sans Bold'], 'text-size': 11, 'text-allow-overlap': true },\n",
-  "      paint: { 'text-color': '#FFFFFF' } });\n",
-  "    map.addLayer({ id: 'network-top-five-points', type: 'circle', source: 'network-top-stops',\n",
-  "      filter: ['!', ['has', 'point_count']],\n",
-  "      paint: { 'circle-radius': 3.8, 'circle-color': '#F28E2B',\n",
-  "        'circle-opacity': 1, 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 1.5 } });\n",
-  "    const popup = e => {\n",
-  "      const p = e.features[0].properties, box = document.createElement('div');\n",
-  "      const title = document.createElement('strong');\n",
-  "      title.textContent = p.stop_name || `Stop ${p.id}`; box.append(title);\n",
-  "      const id = document.createElement('div'); id.textContent = `Stop ID: ${p.id}`; box.append(id);\n",
-  "      const degree = document.createElement('div'); degree.textContent = `Direct connections: ${p.degree}`; box.append(degree);\n",
-  "      const bt = document.createElement('div'); bt.textContent = `Betweenness: ${Number(p.betweenness).toFixed(3)}`; box.append(bt);\n",
-  "      if (p.top5 === true || p.top5 === 'true') {\n",
-  "        const flag = document.createElement('div'); flag.className = 'network-top-flag';\n",
-  "        flag.textContent = 'One of the five highest-betweenness stops'; box.append(flag);\n",
-  "      }\n",
-  "      new maplibregl.Popup({ offset: 8, maxWidth: '270px' }).setLngLat(e.lngLat).setDOMContent(box).addTo(map);\n",
-  "    };\n",
-  "    ['network-stops', 'network-top-five-points'].forEach(layer => {\n",
-  "      map.on('click', layer, popup);\n",
-  "      map.on('mouseenter', layer, () => map.getCanvas().style.cursor = 'pointer');\n",
-  "      map.on('mouseleave', layer, () => map.getCanvas().style.cursor = '');\n",
-  "    });\n",
-  "    map.on('click', 'network-top-clusters', e => {\n",
-  "      const feature = e.features[0], clusterId = feature.properties.cluster_id;\n",
-  "      map.getSource('network-top-stops').getClusterExpansionZoom(clusterId, (error, zoom) => {\n",
-  "        if (!error) map.easeTo({ center: feature.geometry.coordinates, zoom });\n",
-  "      });\n",
-  "    });\n",
-  "    map.on('mouseenter', 'network-top-clusters', () => map.getCanvas().style.cursor = 'pointer');\n",
-  "    map.on('mouseleave', 'network-top-clusters', () => map.getCanvas().style.cursor = '');\n",
-  "    const bounds = stopData.features.reduce((b, f) => {\n",
-  "      const [x, y] = f.geometry.coordinates;\n",
-  "      return [[Math.min(b[0][0], x), Math.min(b[0][1], y)],\n",
-  "              [Math.max(b[1][0], x), Math.max(b[1][1], y)]];\n",
-  "    }, [[180, 90], [-180, -90]]);\n",
-  "    const padding = window.innerWidth > 900 ? { top: 36, right: 36, bottom: 36, left: 280 } : 28;\n",
-  "    map.fitBounds(bounds, { padding, maxZoom: 9, duration: 0 });\n",
-  "    edgeLayer.addEventListener('change', () => map.setLayoutProperty('network-links', 'visibility', edgeLayer.checked ? 'visible' : 'none'));\n",
-  "    nodeLayer.addEventListener('change', () => map.setLayoutProperty('network-stops', 'visibility', nodeLayer.checked ? 'visible' : 'none'));\n",
-  "    topLayer.addEventListener('change', () => ['network-top-clusters', 'network-top-cluster-count', 'network-top-five-points'].forEach(layer =>\n",
-  "      map.setLayoutProperty(layer, 'visibility', topLayer.checked ? 'visible' : 'none')));\n",
-  "    document.getElementById('network-fit-all').addEventListener('click', () => {\n",
-  "      map.fitBounds(bounds, { padding, maxZoom: 9, duration: 500 });\n",
-  "      if (window.innerWidth <= 600) document.getElementById('network-map-controls').removeAttribute('open');\n",
-  "    });\n",
-  "    document.getElementById('network-fit-sr520').addEventListener('click', () => {\n",
-  "      const points = topData.features.map(f => f.geometry.coordinates);\n",
-  "      const focus = points.reduce((b, p) => [[Math.min(b[0][0], p[0]), Math.min(b[0][1], p[1])],\n",
-  "        [Math.max(b[1][0], p[0]), Math.max(b[1][1], p[1])]], [[180, 90], [-180, -90]]);\n",
-  "      map.fitBounds(focus, { padding: 70, maxZoom: 13, duration: 650 });\n",
-  "      if (window.innerWidth <= 600) document.getElementById('network-map-controls').removeAttribute('open');\n",
-  "    });\n",
-  "    if (window.matchMedia('(max-width: 600px)').matches) {\n",
-  "      document.getElementById('network-map-controls').removeAttribute('open');\n",
-  "    }\n",
-  "  });\n",
-  "})();"
+ranked <- nd %>% filter(top5) %>% arrange(desc(bt))
+stop_options <- paste0(
+  '<option value="', htmltools::htmlEscape(ranked$id, attribute = TRUE), '">',
+  seq_len(nrow(ranked)), '. ', htmltools::htmlEscape(ranked$label),
+  ' (ID ', htmltools::htmlEscape(ranked$id), ')</option>', collapse = ""
 )
+# Escape closing HTML tags before putting feed text inside a script element.
+script_json <- function(x) {
+  gsub("<", paste0(intToUtf8(92), "u003c"), as.character(x), fixed = TRUE)
+}
+map_init <- paste0("showNetworkMap(", script_json(node_geojson), ",",
+                   script_json(top_geojson), ",", script_json(edge_geojson), ",",
+                   format(sqrt(max(nd$bt)), digits = 8, decimal.mark = "."), ");")
 
 map_markup <- paste0(
   '<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">',
-  '<div class="network-map-shell">',
-  '<div id="network-map" role="img" aria-label="Interactive map of transit stops and direct connections"></div>',
-  '<details id="network-map-controls" open>',
-  '<summary>Map key and controls</summary>',
-  '<div class="network-map-panel">',
-  '<div class="network-map-buttons">',
-  '<button id="network-fit-all" type="button">Whole network</button>',
-  '<button id="network-fit-sr520" type="button">SR 520 corridor</button>',
+  '<section class="network-map-shell" aria-label="Explore Seattle transit stops">',
+  '<div class="network-map-toolbar">',
+  '<div class="network-map-buttons" role="group" aria-label="Map view">',
+  '<button id="network-fit-all" type="button" disabled>Whole network</button>',
+  '<button id="network-fit-sr520" type="button" disabled>Focus on SR 520</button>',
   '</div>',
-  '<div class="network-map-layer-title">Layers</div>',
-  '<label class="network-map-toggle"><input id="network-show-links" type="checkbox"> Direct stop links (7,022)</label>',
-  '<label class="network-map-toggle"><input id="network-show-stops" type="checkbox" checked> All stops</label>',
-  '<label class="network-map-toggle"><input id="network-show-top-five" type="checkbox" checked> Top five by betweenness</label>',
-  '<div class="network-map-key-title">Direct connections</div>',
-  '<div class="network-map-key-row"><span class="network-map-swatch degree-1"></span>1 to 2</div>',
-  '<div class="network-map-key-row"><span class="network-map-swatch degree-2"></span>3 to 4</div>',
-  '<div class="network-map-key-row"><span class="network-map-swatch degree-3"></span>5 to 8</div>',
-  '<div class="network-map-key-row"><span class="network-map-swatch degree-4"></span>9 or more</div>',
-  '<div class="network-map-key-title">Orange: top five by betweenness</div>',
-  '<div class="network-map-key-row"><span class="network-map-cluster">4</span>Nearby stops; click to separate</div>',
-  '<div class="network-map-key-title">Node size: betweenness</div>',
-  '<div class="network-map-size-row"><span class="network-map-size lower"></span>Lower',
-  '<span class="network-map-size higher"></span>Higher</div>',
-  '<small class="network-map-count">', num(nrow(nd)),
-  ' stops. Click a point for its stop ID and measures.</small>',
-  '</div></details></div>',
+  '<fieldset class="network-map-layers"><legend>Show on map</legend>',
+  '<label class="network-map-toggle"><input id="network-show-stops" type="checkbox" checked disabled> Stop dots</label>',
+  '<label class="network-map-toggle"><input id="network-show-top-five" type="checkbox" checked disabled> <span class="network-map-highlight" aria-hidden="true"></span> Highlight top five</label>',
+  '<label class="network-map-toggle"><input id="network-show-links" type="checkbox" disabled> Stop links</label>',
+  '</fieldset></div>',
+  '<div id="network-map" role="region" aria-label="Interactive map of transit stops" aria-describedby="network-map-status"></div>',
+  '<p id="network-map-status" role="status">Loading the map. See the <a href="#betweenness-ranks-the-corridor-chokepoints">stop ranking</a> for the highest scores.</p>',
+  '<div class="network-map-footer">',
+  '<label for="network-ranked-stop">Find a top five stop</label>',
+  '<select id="network-ranked-stop" disabled><option value="">Choose a stop</option>',
+  stop_options, '</select>',
+  '<div id="network-stop-detail" role="status">No stop selected.</div>',
+  '<details id="network-map-key"><summary>Map key</summary>',
+  '<p>Dot color shows the number of direct connections:</p>',
+  '<ul class="network-map-legend">',
+  '<li><span class="network-map-swatch degree-1" aria-hidden="true"></span>1 to 2</li>',
+  '<li><span class="network-map-swatch degree-2" aria-hidden="true"></span>3 to 4</li>',
+  '<li><span class="network-map-swatch degree-3" aria-hidden="true"></span>5 to 8</li>',
+  '<li><span class="network-map-swatch degree-4" aria-hidden="true"></span>9 or more</li>',
+  '</ul>',
+  '<p>Larger regular dots have higher betweenness. Orange marks the five highest scores. The numbered orange button zooms from the overview to the five highlighted stops.</p>',
+  '<p>Stop links connect scheduled consecutive stops with straight lines. They do not trace street routes.</p>',
+  '</details></div></section>',
   '<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>',
-  '<script>', map_js, '</script>'
+  '<script src="report-map.js"></script>',
+  '<script>', map_init, '</script>'
 )
 cat(map_markup)
 ```
 
-Stops cluster in Seattle and spread along longer suburban routes to the east and
-south. The SR 520 stops appear large because many shortest paths pass through
-them. Their colour shows that they have only four to seven direct connections.
+Stops cluster in Seattle and spread along suburban routes to the east and south.
+The orange SR 520 stops have only four to seven direct connections, but many
+shortest paths pass through them.
 
 ## Nearly every stop is a link in a chain
 

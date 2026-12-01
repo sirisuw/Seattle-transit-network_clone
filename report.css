@@ -186,94 +186,118 @@ pre code span { background: transparent; }
 
 /* ---- interactive stop map ---- */
 .network-map-shell {
-  position: relative;
   margin: 1rem 0 1.5rem;
-  border: 1px solid var(--rule);
-  border-radius: 5px;
+  border: 1px solid #cfdcdf;
+  border-radius: 8px;
   overflow: hidden;
-  background: #E8EEF0;
-}
-#network-map { width: 100%; height: 560px; }
-#network-map-controls {
-  position: absolute;
-  z-index: 3;
-  top: 12px;
-  left: 12px;
-  width: 244px;
-  max-height: calc(100% - 24px);
-  overflow: auto;
-  border: 1px solid rgba(15,36,48,.18);
-  border-radius: 5px;
-  background: rgba(255,255,255,.96);
-  color: var(--ink2);
-  box-shadow: 0 2px 12px rgba(15,36,48,.12);
-  font-size: .88rem;
-  line-height: 1.35;
-}
-#network-map-controls > summary {
-  padding: 10px 12px;
+  background: white;
   color: var(--ink);
-  font-weight: 700;
-  cursor: pointer;
 }
-.network-map-panel { padding: 0 12px 12px; border-top: 1px solid var(--rule); }
-.network-map-buttons { display: flex; gap: 6px; margin: 9px 0; }
-.network-map-buttons button {
-  flex: 1;
-  min-height: 34px;
-  padding: 5px 7px;
-  border: 1px solid #C8D7DC;
-  border-radius: 4px;
-  background: #F7FAFB;
+.network-map-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: .5rem 1rem;
+  padding: .75rem .9rem;
+  background: var(--wash);
+  border-bottom: 1px solid var(--rule);
+}
+.network-map-buttons { display: flex; flex-wrap: wrap; gap: .4rem; }
+.network-map-buttons button, #network-ranked-stop {
+  min-height: 44px;
+  border: 1px solid #9aafb7;
+  border-radius: 5px;
+  background: white;
   color: var(--ink);
   font: inherit;
+}
+.network-map-buttons button { padding: .3rem .7rem; cursor: pointer; font-weight: 600; }
+.network-map-buttons button:first-child { background: #234656; color: white; border-color: #234656; }
+.network-map-buttons button:hover:not(:disabled) { box-shadow: inset 0 0 0 1px currentColor; }
+.network-map-buttons button:disabled { cursor: default; opacity: .65; }
+.network-map-shell :focus-visible { outline: 2px solid #12758a; outline-offset: 2px; }
+.network-map-layers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 .7rem;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.network-map-layers legend {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: .85rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.network-map-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 44px;
+  margin: 0;
+  font-size: .92rem;
+  font-weight: 500;
   cursor: pointer;
 }
-.network-map-buttons button:hover { border-color: var(--teal); color: var(--teal); }
-.network-map-layer-title, .network-map-key-title {
-  margin-top: 10px;
-  color: var(--ink);
-  font-weight: 700;
+.network-map-toggle input { margin: 0; accent-color: #176D79; width: 1rem; height: 1rem; }
+.network-map-highlight {
+  width: .7rem;
+  height: .7rem;
+  border: 1px solid #54361A;
+  border-radius: 50%;
+  background: #F28E2B;
 }
-.network-map-toggle { display: flex; align-items: center; gap: 7px; margin-top: 6px; cursor: pointer; }
-.network-map-toggle input { accent-color: var(--teal); }
-.network-map-key-row { display: flex; align-items: center; gap: 7px; margin-top: 5px; }
-.network-map-swatch { width: 12px; height: 12px; border-radius: 50%; border: 1px solid white; }
+.network-map-overview-marker {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 2px solid #54361A;
+  border-radius: 50%;
+  background: #F28E2B;
+  color: #34200B;
+  font-size: .88rem;
+  font-family: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px white;
+}
+.network-map-overview-marker[hidden] { display: none; }
+#network-map { width: 100%; height: clamp(330px, 60vh, 560px); background: #e8eef0; }
+#network-map[hidden] { display: none; }
+#network-map-status {
+  margin: 0;
+  padding: .6rem .9rem;
+  font-size: .88rem;
+  color: var(--ink2);
+  background: var(--wash);
+}
+.network-map-footer { padding: .85rem .9rem; border-top: 1px solid var(--rule); }
+.network-map-footer > label { display: block; margin: 0 0 .3rem; }
+#network-ranked-stop { width: 100%; max-width: 32rem; padding: .3rem .5rem; }
+#network-stop-detail { margin-top: .5rem; font-size: .92rem; }
+.network-stop-detail span { display: block; }
+#network-map-key { margin-top: .8rem; border-top: 1px solid var(--rule); color: var(--ink2); }
+#network-map-key > summary { padding: .65rem 0 .25rem; font-weight: 700; color: var(--ink); cursor: pointer; }
+#network-map-key p { margin: .3rem 0 .6rem; font-size: .92rem; }
+.network-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem 1rem;
+  margin: .3rem 0 .65rem;
+  padding: 0;
+  list-style: none;
+}
+.network-map-legend li { display: flex; align-items: center; gap: .35rem; font-size: .92rem; }
+.network-map-swatch { width: .8rem; height: .8rem; border-radius: 50%; border: 1px solid #42535a; }
 .network-map-swatch.degree-1 { background: #8FC3CB; }
 .network-map-swatch.degree-2 { background: #1F7A8C; }
 .network-map-swatch.degree-3 { background: #E0A93B; }
 .network-map-swatch.degree-4 { background: #D9614C; }
-.network-map-cluster {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 20px;
-  width: 20px;
-  height: 20px;
-  border: 2px solid white;
-  border-radius: 50%;
-  background: #F28E2B;
-  color: white;
-  font-size: .68rem;
-  font-weight: 700;
-}
-.network-map-size-row { display: flex; align-items: center; gap: 7px; margin-top: 6px; color: var(--muted); }
-.network-map-size {
-  display: inline-block;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: var(--teal);
-  border: 1px solid white;
-}
-.network-map-size.lower { width: 6px; height: 6px; margin-left: 3px; }
-.network-map-size.higher { width: 14px; height: 14px; margin-left: 4px; }
-.network-map-count { display: block; margin-top: 9px; color: var(--muted); }
-.network-top-flag { margin-top: 5px; color: #C76C15; font-weight: 700; }
-@media (max-width: 600px) {
-  #network-map { height: 470px; }
-  #network-map-controls { width: 210px; }
-  #network-map-controls[open] .network-map-panel { max-height: 270px; overflow-y: auto; }
-}
 
 /* Bootstrap's container clearfix would otherwise occupy a grid cell. */
 .report-layout::before, .report-layout::after { display: none; }
