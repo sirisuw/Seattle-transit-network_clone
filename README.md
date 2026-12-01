@@ -10,7 +10,9 @@ measures network structure and tests static stop-removal strategies.
 
 - The five highest-betweenness stops are on the SR 520 floating bridge corridor.
 - Removing the highest-degree 4% of stops leaves 35.2% of the original stops in
-  the largest connected component. At 5% removed, the network has 277 components
+  the largest connected component when ties in degree are ordered by stop name.
+  Ordering those ties by stop ID moves the first step below half from 4% to 5%.
+  At 5% removed under the stop name ordering, the network has 277 components
   and the largest contains 30.7% of the original stops.
 - The largest component falls below half at 4% removed by degree, 12% by
   betweenness, and 14% under the mean of 100 random-removal trials.
@@ -53,18 +55,36 @@ counts the links along the shortest path between two stops.
 
 ## Rebuild the report
 
-Use the supplied King County Metro GTFS feed FAL26-161.6 (service November 23,
-2026 to March 26, 2027). From this folder, run:
+### Render from the included CSVs
+
+Install R, Pandoc, and these R packages: `readr`, `dplyr`, `tidyr`, `tibble`,
+`knitr`, `igraph`, `ggplot2`, `ggraph`, `ggrepel`, `scales`, `jsonlite`,
+and `rmarkdown`. Use the Pandoc bundled with RStudio or make a standalone
+Pandoc installation available on your command path.
+
+From the repository root, run:
 
 ```sh
-Rscript build_data.R path/to/google_transit.zip
 Rscript -e 'rmarkdown::render("index.Rmd")'
 ```
 
-The report needs `readr`, `dplyr`, `tidyr`, `tibble`, `knitr`, `igraph`,
-`ggplot2`, `ggraph`, `ggrepel`, `scales`, `jsonlite`, and `rmarkdown`. The source feed
-contains 142 routes and 31,454 trips. The R Markdown parameters fix the random seed, use 100
-random-removal trials, and sample 300 stop pairs for the trip proxy.
+This reads the included `nodes.csv`, `edges.csv`, and `feed_metadata.csv` and
+recreates `index.html`. The report fixes the random seed, runs 100 random
+removal trials, and samples 300 stop pairs.
+
+### Optional: rebuild the CSVs from GTFS
+
+To recreate the inputs, use the original King County Metro GTFS ZIP, version
+FAL26-161.6 (service November 23, 2026 to March 26, 2027). From the repository
+root, run:
+
+```sh
+Rscript build_data.R "path/to/google_transit.zip"
+```
+
+This replaces the three CSVs. Render the report again with the command above.
+The report checks its results against this feed version, so a newer ZIP may
+produce different numbers and fail those checks.
 
 ## Data credit
 
