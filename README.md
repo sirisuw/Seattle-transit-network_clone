@@ -4,7 +4,7 @@ A reproducible network analysis of King County Metro's GTFS schedule feed. Stops
 are vertices; a tie joins two stops served consecutively on a trip. The report
 measures network structure and tests static stop-removal strategies.
 
-**Live report:** https://sirisuw.github.io/Seattle-transit-network_clone/
+**Live report:** https://sirisuw.github.io/seattle-transit-resilience/
 
 ## Current findings
 
