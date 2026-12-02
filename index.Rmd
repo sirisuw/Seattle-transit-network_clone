@@ -28,12 +28,18 @@ knitr::opts_chunk$set(
 )
 set.seed(params$seed)
 
+```
+
+```{r load-packages, include=FALSE}
 suppressPackageStartupMessages({
   library(readr); library(dplyr); library(tidyr); library(tibble)
   library(knitr); library(igraph); library(ggraph); library(ggplot2); library(ggrepel)
   library(scales)
 })
 
+```
+
+```{r report-style, include=FALSE}
 ## One palette and two themes for the whole report -------------------------
 pal <- list(
   ink = "#0F2430", ink2 = "#33525F", muted = "#7B919C",
@@ -101,7 +107,7 @@ pct0    <- function(x) sprintf("%.0f%%", 100 * x)
 pcts    <- function(x) paste0(x, "%")   # for values already expressed in percent
 ```
 
-```{r compute, include=FALSE}
+```{r read-network, include=FALSE}
 ## ---- data ---------------------------------------------------------------
 node_source <- read_csv("nodes.csv", col_types = cols(id = col_character()),
                         show_col_types = FALSE)
@@ -113,6 +119,9 @@ edges <- read_csv("edges.csv", col_types = cols(from = col_character(),
                   show_col_types = FALSE)
 g <- graph_from_data_frame(edges, vertices = nodes, directed = FALSE)
 
+```
+
+```{r network-measures, include=FALSE}
 n0   <- vcount(g)
 comp <- components(g)
 V(g)$betweenness <- betweenness(g, directed = FALSE, normalized = TRUE)
@@ -123,6 +132,9 @@ nm  <- V(g)$stop_name
 stopifnot(length(unique(ids)) == n0)
 V(g)$degree <- deg
 
+```
+
+```{r removal-method, include=FALSE}
 lcc_frac <- function(h) if (vcount(h) == 0) 0 else max(components(h)$csize) / n0
 steps    <- 0:params$max_pct
 attack <- function(ord) {
@@ -150,6 +162,9 @@ curves$random    <- rowMeans(rand_mat)
 curves$random_lo <- apply(rand_mat, 1, quantile, probs = 0.025)
 curves$random_hi <- apply(rand_mat, 1, quantile, probs = 0.975)
 
+```
+
+```{r removal-results, include=FALSE}
 cross_deg  <- cross_at(curves$degree)
 cross_bet  <- cross_at(curves$betweenness)
 cross_rand <- cross_at(curves$random)
@@ -177,6 +192,9 @@ snaps <- lapply(c(0, 2, 4, 5, 6), function(p) {
 })
 
 ## ---- trip-level measure -------------------------------------------------
+```
+
+```{r pair-method, include=FALSE}
 lcc_ids <- names(which(comp$membership == which.max(comp$csize)))
 pairs   <- replicate(params$pairs, sample(lcc_ids, 2), simplify = FALSE)
 pair_keys <- t(vapply(pairs, sort, character(2)))
@@ -212,6 +230,9 @@ pair_stats <- function(ord) {
 }
 pair_deg <- pair_stats(ord_name)
 pair_bet <- pair_stats(ord_bt)
+```
+
+```{r remaining-results, include=FALSE}
 peak_path_deg <- max(pair_deg[pair_deg[, "share_connected"] > 0.02, "avg_path"])
 peak_path_bet <- max(pair_bet[pair_bet[, "share_connected"] > 0.02, "avg_path"])
 peak_at_deg <- pair_steps[which(pair_deg[, "avg_path"] == peak_path_deg)[1]]
@@ -283,9 +304,18 @@ st <- list(
 
 # Network resilience at a glance
 
-The King County Metro schedule links `r num(n0)` stops with `r num(ecount(g))` direct connections.
-This report builds that graph from the King County Metro feed, tests targeted
-removal by degree and betweenness, and compares both with random removal.
+I built a network from the King County Metro schedule feed by linking stops
+served consecutively on scheduled trips. The graph has
+`r num(n0)` stops and `r num(ecount(g))` direct connections.
+I measured how stops are connected, then compared what happens when stops are
+removed by number of neighbors, by betweenness, or at random.
+
+Removing the highest-degree `r pcts(st$cross_deg)` of stops leaves
+`r pct(st$lcc_at_cross_deg)` of the original stops in the largest connected
+group. Ordering stops with the same degree by stop ID shifts the first step
+below half to `r pcts(st$tiebreak$halved[2])`. The exercise measures how the
+scheduled network holds together. Estimating effects on riders would also
+require service data such as travel times and passenger counts.
 
 ```{r cards, echo=FALSE, results='asis'}
 cat(sprintf('
@@ -297,22 +327,13 @@ cat(sprintf('
 </div>', num(vcount(g)), num(ecount(g)), num(st$cyclomatic), num(st$art_n)))
 ```
 
-Removing the highest-degree `r pcts(st$cross_deg)` of stops, or
-`r num(st$at_cross_deg)`, leaves `r pct(st$lcc_at_cross_deg)` of the original
-stops in the largest component. At 5% removed, the largest component holds
-`r pct(st$lcc_at5)` and the graph has `r num(st$ncomp_at5)` components.
-
-These figures use stop name to break ties between stops with the same degree.
-Ordering those ties by stop ID moves the halfway point to `r pcts(st$tiebreak$halved[2])`.
-The simulation describes connectivity in the published schedule. Passenger counts
-and travel times would be needed to estimate how riders experience a disruption.
-
 # Data and network construction
 
 The data are the King County Metro General Transit Feed Specification (GTFS)
 schedule feed for service from `r feed_date(feed_meta$feed_start_date)` to
 `r feed_date(feed_meta$feed_end_date)` (version `r feed_meta$feed_version`, from the supplied
-<https://metro.kingcounty.gov/GTFS/google_transit.zip>). It covers Metro buses,
+<https://metro.kingcounty.gov/GTFS/google_transit.zip>). The published dates
+are the period covered by the schedule. It covers Metro buses,
 the Seattle Streetcar, the King County Water Taxi, Sound Transit Link light rail
 and some Sound Transit Express service: `r num(st$routes)` routes and
 `r num(st$trips)` trips. GTFS is schedule data, so this is planned service, not
@@ -344,15 +365,9 @@ The graph uses `id` to identify each stop and stores its display name in
 `stop_name`. This keeps stops with identical names separate when counting
 neighbors or measuring paths.
 
-```{r build-graph, eval=FALSE}
-nodes <- read_csv("nodes.csv", show_col_types = FALSE) %>%
-  rename(stop_name = name) %>%          # id stays the key; name becomes a label
-  select(id, stop_name, x, y)
-edges <- read_csv("edges.csv", show_col_types = FALSE)
+The code below loads the report packages, reads the stop and link tables, and builds the undirected graph.
 
-g <- graph_from_data_frame(edges, vertices = nodes, directed = FALSE)
-
-g
+```{r show-network-setup, ref.label=c("load-packages", "read-network"), eval=FALSE, class.source="fold-show"}
 ```
 
 # The shape of the network
@@ -363,6 +378,34 @@ g
 nd <- tibble(x = V(g)$x, y = V(g)$y, deg = degree(g),
              bt = V(g)$betweenness, label = V(g)$stop_name, id = V(g)$name) %>%
   mutate(top5 = rank(-bt, ties.method = "first") <= 5)
+```
+
+The static overview draws the scheduled stop network at its recorded coordinates.
+
+```{r static-network-overview, fig.width=7.8, fig.height=6.8, fig.alt="Geographic network of the King County GTFS feed. Stops and direct connections extend north and south along the Seattle area. Orange circles mark the five highest betweenness stops on SR 520.", fig.cap="King County Metro GTFS network. Lines join stops served consecutively on a scheduled trip. They show graph connections as straight segments." }
+endpoints <- tibble(
+  x = nd$x[match(edges$from, nd$id)], y = nd$y[match(edges$from, nd$id)],
+  xend = nd$x[match(edges$to, nd$id)], yend = nd$y[match(edges$to, nd$id)]
+)
+ranked_stops <- filter(nd, top5)
+
+ggplot() +
+  geom_segment(data = endpoints, aes(x, y, xend = xend, yend = yend),
+               color = "#77909D", alpha = 0.56, linewidth = 0.24) +
+  geom_point(data = nd, aes(x, y, color = "Scheduled stops"), size = 0.28, alpha = 0.72) +
+  geom_point(data = ranked_stops, aes(x, y, color = "Five highest betweenness scores"),
+             shape = 21, fill = "#F28E2B", size = 2.7, stroke = 0.52) +
+  scale_color_manual(NULL, values = c("Scheduled stops" = "#1F7A8C",
+                                      "Five highest betweenness scores" = "#593A1D"),
+                     breaks = c("Scheduled stops", "Five highest betweenness scores")) +
+  guides(color = guide_legend(override.aes = list(size = c(2.5, 3.2),
+                                                   alpha = 1))) +
+  coord_quickmap() +
+  labs(x = "Longitude", y = "Latitude") +
+  theme_report(base_size = 13) +
+  theme(panel.grid.major.x = element_line(color = pal$grid, linewidth = 0.28),
+        panel.background = element_rect(fill = "#F7FAFB", color = NA),
+        legend.text = element_text(color = pal$ink2))
 ```
 
 Start with the whole network or focus on SR 520 to see the five highest ranked
@@ -580,6 +623,11 @@ ggplot(top_bt, aes(Betweenness, Stop, colour = corridor)) +
         legend.text = element_text(size = 11.5))
 ```
 
+The code below calculates the number of direct neighbors and the fraction of shortest paths that pass through each stop, reported as normalized betweenness.
+
+```{r show-network-measures, ref.label="network-measures", eval=FALSE}
+```
+
 The highest betweenness scores sit along SR 520. SR 520 & 92nd Avenue Northeast
 leads at `r sprintf("%.3f", st$bt_max)`, followed by SR 520 & Evergreen Point Rd.
 Six of the top twenty stops are on
@@ -631,6 +679,11 @@ are removed.
 How many stops can still reach one another after a disruption? At each step, the model counts the stops in the **largest connected group**. Its denominator stays at the original `r num(n0)` stops, including those already removed.
 
 The chart follows three existing scenarios in steps of one percentage point. The degree and betweenness scenarios use rankings from the intact graph throughout. The random curve averages `r num(params$random_trials)` independent trials.
+
+Expand the code to see how the three removal curves are calculated.
+
+```{r show-removal-method, ref.label="removal-method", eval=FALSE}
+```
 
 ```{r fig-resilience, fig.width=7.2, fig.height=4.6, fig.alt="Three curves show the share of the original stops still in the largest group. Each dot marks an observed value at or below half. The table gives the exact crossings.", fig.cap="The dashed horizontal rule marks half of the original stops. The gray band spans the middle 95% of random trials at each step."}
 scenarios <- c("Degree", "Betweenness", "Random")
@@ -722,6 +775,11 @@ At 5% removed, the `r num(st$ncomp_at5)` surviving groups range in size from a s
 ## Sampled pair connectivity and path length
 
 I drew `r num(params$pairs)` pairs independently from the original largest group, choosing two different stops for each pair. Both scenarios follow the same sample. A pair counts as disconnected if an endpoint disappears or the two stops fall into different groups. This section covers the degree and betweenness scenarios.
+
+Expand the code to see how the same stop pairs are followed through each removal step.
+
+```{r show-pair-method, ref.label="pair-method", eval=FALSE}
+```
 
 ```{r fig-paths, fig.width=7.2, fig.height=6.7, fig.alt="Two stacked panels share the same horizontal scale. The first shows how many sampled pairs stay connected. The second shows mean distance in links among connected pairs. Shading marks the middle half of their distances.", fig.cap="Top panel: share of all sampled pairs still connected. Bottom panel: average distance among connected pairs, with the 25th to 75th percentile shaded for each scenario. Horizontal rules mark 50% and the original sample mean, respectively."}
 distance_rows <- bind_rows(
@@ -831,23 +889,18 @@ the intact network. The rankings and removal experiments use the original IDs.
 
 # What the analysis shows
 
-<div class="takeaway-grid">
-<article class="takeaway-card">
-<h3>Junction count matters</h3>
-<p>Removing high-degree stops fragments this graph faster than random removal. The exact threshold depends on how tied degrees are ordered.</p>
-<a href="#testing-stop-removal">See the removal results</a>
-</article>
-<article class="takeaway-card">
-<h3>Corridor position matters</h3>
-<p>Betweenness highlights SR 520 stops with modest degree. Position in the network and number of direct connections show different risks.</p>
-<a href="#the-stops-that-matter-are-not-the-busiest-ones">See the stop comparison</a>
-</article>
-<article class="takeaway-card">
-<h3>Stop identity matters</h3>
-<p>Merging duplicate IDs changes the node and tie counts, while the share in the largest component stays almost the same.</p>
-<a href="#sensitivity-check-does-merging-stop-ids-change-the-result">See the sensitivity check</a>
-</article>
-</div>
+Removing stops with the most neighbors fragments this scheduled network faster
+than removing stops at random. In the degree scenario, removing
+`r pcts(st$cross_deg)` of stops leaves `r pct(st$lcc_at_cross_deg)` of the
+original stops in the largest connected group. That threshold depends on how
+ties are ordered. Betweenness points to a different feature of the network:
+stops on SR 520 have modest numbers of neighbors but sit along many shortest paths.
+
+Grouping nearby stops with the same name lowers the stop and link counts,
+while leaving the share in the largest connected group nearly unchanged before
+any stops are removed. The project shows where the scheduled graph is
+sensitive to losing connections. Measuring what a disruption means for
+passengers would require service frequency, travel times, and rider data.
 
 # Reproducibility
 
