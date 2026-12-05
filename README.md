@@ -3,6 +3,8 @@
 A reproducible network analysis of King County Metro's GTFS schedule feed. Stops
 are vertices; a tie joins two stops served consecutively on a trip. The report
 measures network structure and tests static stop-removal strategies.
+It also simulates suspending Metro Route 255 while keeping links served by
+another route in the same feed.
 
 **Live report:** https://sirisuw.github.io/seattle-transit-resilience/
 
@@ -19,6 +21,8 @@ measures network structure and tests static stop-removal strategies.
 - Grouping stop IDs by name and rounded coordinates leaves 5,388 stops and
   6,682 unique undirected links. The largest component contains 99.46% of
   grouped stops, compared with 99.47% of the original stop IDs.
+- Suspending Route 255 removes 53 of its 79 links. Other routes keep 26 of
+  those links, while 40 stop IDs lose every connection in the graph.
 
 The report describes the model's limits, including its undirected and unweighted
 links, its fixed target rankings, and the lack of service frequency or passenger
@@ -53,6 +57,7 @@ counts the links along the shortest path between two stops.
 | `report-navigation.html` | Chapter navigation and scroll tracking |
 | `nodes.csv` | 6,268 stops: id, name, coordinates, degree, betweenness |
 | `edges.csv` | 7,022 unique undirected ties |
+| `route_edges.csv` | Undirected stop pairs by route ID and short name |
 
 ## Rebuild the report
 
@@ -69,7 +74,7 @@ From the repository root, run:
 Rscript -e 'rmarkdown::render("index.Rmd")'
 ```
 
-This reads the included `nodes.csv`, `edges.csv`, and `feed_metadata.csv` and
+This reads the included `nodes.csv`, `edges.csv`, `route_edges.csv`, and `feed_metadata.csv` and
 recreates `index.html`. The report fixes the random seed, runs 100 random
 removal trials, and samples 300 stop pairs.
 
@@ -83,7 +88,7 @@ root, run:
 Rscript build_data.R "path/to/google_transit.zip"
 ```
 
-This replaces the three CSVs. Render the report again with the command above.
+This replaces the four CSVs. Render the report again with the command above.
 The report checks its results against this feed version, so a newer ZIP may
 produce different numbers and fail those checks.
 

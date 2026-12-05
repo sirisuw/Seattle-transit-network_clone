@@ -13,13 +13,18 @@ suppressPackageStartupMessages({
 })
 
 feed <- normalizePath(args[[1]], winslash = "/", mustWork = TRUE)
-read_gtfs <- function(path) read_csv(unz(feed, path), show_col_types = FALSE,
-                                     name_repair = "minimal")
+read_gtfs <- function(path, ...) read_csv(unz(feed, path), show_col_types = FALSE,
+                                          name_repair = "minimal", ...)
+
+routes <- read_gtfs("routes.txt", col_types = cols(route_id = col_character()))
+trips <- read_gtfs("trips.txt",
+                   col_types = cols(trip_id = col_character(), route_id = col_character()))
 
 stops <- read_gtfs("stops.txt") %>%
   transmute(id = as.character(stop_id), stop_name,
             x = as.numeric(stop_lon), y = as.numeric(stop_lat))
-stop_times <- read_gtfs("stop_times.txt") %>%
+stop_times <- read_gtfs("stop_times.txt", col_types = cols(trip_id = col_character(),
+                                                         stop_id = col_character())) %>%
   transmute(trip_id = as.character(trip_id),
             stop_id = as.character(stop_id),
             stop_sequence = as.numeric(stop_sequence)) %>%
@@ -29,9 +34,20 @@ stop_times <- read_gtfs("stop_times.txt") %>%
   ungroup() %>%
   filter(!is.na(next_stop), stop_id != next_stop)
 
-edges <- stop_times %>%
-  transmute(from = pmin(stop_id, next_stop), to = pmax(stop_id, next_stop)) %>%
+route_edges <- stop_times %>%
+  left_join(select(trips, trip_id, route_id), by = "trip_id", relationship = "many-to-one") %>%
+  left_join(select(routes, route_id, route_short_name),
+            by = "route_id", relationship = "many-to-one") %>%
+  transmute(route_id, route_short_name,
+            from = pmin(stop_id, next_stop), to = pmax(stop_id, next_stop)) %>%
   distinct() %>%
+  arrange(route_id, from, to)
+if (anyNA(route_edges$route_id) || any(!route_edges$route_id %in% routes$route_id)) {
+  stop("Every consecutive-stop pair must map to a route in the feed.")
+}
+
+edges <- route_edges %>%
+  distinct(from, to) %>%
   arrange(from, to)
 
 g <- graph_from_data_frame(edges, vertices = stops, directed = FALSE)
@@ -49,10 +65,9 @@ if (anyNA(nodes$degree) || anyNA(nodes$betweenness)) {
 
 write_csv(nodes, "nodes.csv")
 write_csv(edges, "edges.csv")
+write_csv(route_edges, "route_edges.csv")
 
 feed_info <- read_gtfs("feed_info.txt")
-routes <- read_gtfs("routes.txt")
-trips <- read_gtfs("trips.txt")
 write_csv(tibble(feed_version = feed_info$feed_version[[1]],
                  feed_start_date = as.character(feed_info$feed_start_date[[1]]),
                  feed_end_date = as.character(feed_info$feed_end_date[[1]]),

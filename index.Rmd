@@ -825,6 +825,126 @@ One link is one move between adjacent stops. The sample starts at an average of 
 
 The next section checks how the choice of stop ID changes the size of the graph.
 
+## What if Route 255 went offline? {#route-255-closure}
+
+[Metro Route 255](https://kingcounty.gov/en/dept/metro/routes-and-service/schedules-and-maps/255)
+runs from the University District through Kirkland to Totem Lake. I simulated
+a full route suspension by removing its scheduled trips from the graph. A link
+stays in the graph whenever another route in the feed serves the same two
+consecutive stop IDs. Stop IDs stay in the graph, even if they lose every link.
+
+```{r route-closure-method, include=FALSE}
+route_edges <- read_csv("route_edges.csv", col_types = cols(.default = col_character()))
+link_columns <- c("from", "to")
+route_id <- "100146"
+stopifnot(identical(unique(route_edges$route_short_name[route_edges$route_id == route_id]), "255"))
+
+route_links <- route_edges %>%
+  filter(route_id == .env$route_id) %>%
+  distinct(from, to)
+surviving_links <- route_edges %>%
+  filter(route_id != .env$route_id) %>%
+  distinct(from, to)
+lost_links <- anti_join(route_links, surviving_links, by = link_columns)
+shared_links <- semi_join(route_links, surviving_links, by = link_columns)
+stopifnot(nrow(route_links) == nrow(shared_links) + nrow(lost_links),
+          nrow(anti_join(edges, route_edges, by = link_columns)) == 0L,
+          nrow(anti_join(route_edges, edges, by = link_columns)) == 0L)
+
+route_closed <- graph_from_data_frame(surviving_links, vertices = nodes, directed = FALSE)
+closed_comp <- components(route_closed)
+closed_largest <- max(closed_comp$csize)
+opened_largest <- max(comp$csize)
+closed_isolates <- names(which(degree(g) > 0 & degree(route_closed)[V(g)$name] == 0))
+closed_sizes_in_baseline <- table(closed_comp$membership[lcc_ids])
+connected_pair_share <- sum(choose(closed_sizes_in_baseline, 2)) / choose(length(lcc_ids), 2)
+sample_connected <- sum(closed_comp$membership[pair_keys[, 1]] ==
+                        closed_comp$membership[pair_keys[, 2]])
+stopifnot(vcount(route_closed) == n0,
+          ecount(g) - ecount(route_closed) == nrow(lost_links))
+```
+
+**`r num(nrow(lost_links))` of the route’s `r num(nrow(route_links))` links disappear.**
+Other routes keep the remaining `r num(nrow(shared_links))` links. The largest
+connected group loses `r num(opened_largest - closed_largest)` stop IDs.
+In total, `r num(length(closed_isolates))` stop IDs go from having a direct
+connection to having none. Two bays at one location can count separately.
+
+```{r route-closure-results, echo=FALSE}
+closure_table <- tibble(
+  Measure = c("Direct links across the network",
+              "Stop IDs in the largest connected group",
+              "Sampled stop pairs still connected"),
+  `Before suspension` = c(num(ecount(g)), num(opened_largest), num(nrow(pair_keys))),
+  `After suspension` = c(num(ecount(route_closed)), num(closed_largest), num(sample_connected))
+)
+kable(closure_table, align = c("l", "r", "r"),
+      caption = "The stop-removal experiments and the route scenario use the same stop-pair sample.")
+```
+
+Across **all** possible pairs in the original largest group,
+`r pct(connected_pair_share, 2)` can still reach each other. The network-wide
+share can stay high even when individual stops lose every connection.
+
+<div class="route-map-grid">
+
+```{r route-closure-maps, echo=FALSE, fig.width=5, fig.height=4.2, fig.cap=c("Before suspension. Teal shows the links used by Route 255.", "After suspension. Teal marks links still served by another route. Dashed coral marks links lost. Orange rings mark newly isolated stop IDs."), fig.alt=c("Map of connections used by Route 255 from the University District through Kirkland to Totem Lake before suspension.", "Same extent after Route 255 suspension, with removed connections dashed and isolated stops ringed.")}
+link_xy <- function(links) {
+  links %>%
+    left_join(nodes %>% select(from = id, x, y), by = "from") %>%
+    left_join(nodes %>% select(to = id, xend = x, yend = y), by = "to")
+}
+route_xy <- link_xy(route_links)
+map_x <- range(c(route_xy$x, route_xy$xend)) + c(-0.019, 0.019)
+map_y <- range(c(route_xy$y, route_xy$yend)) + c(-0.009, 0.009)
+context_xy <- link_xy(edges) %>%
+  filter(between(x, map_x[1], map_x[2]), between(y, map_y[1], map_y[2]),
+         between(xend, map_x[1], map_x[2]), between(yend, map_y[1], map_y[2])) %>%
+  anti_join(route_links, by = link_columns)
+places <- tibble(id = c("9144", "73816", "74232"),
+                 label = c("University District", "Kirkland TC", "Totem Lake")) %>%
+  inner_join(nodes, by = "id")
+base_map <- ggplot() +
+  geom_segment(data = context_xy, aes(x, y, xend = xend, yend = yend),
+               colour = "#D4DEE1", linewidth = 0.32) +
+  coord_fixed(ratio = 1 / cos(mean(map_y) * pi / 180), xlim = map_x, ylim = map_y,
+              expand = FALSE) +
+  theme_void(base_size = 13) +
+  theme(panel.background = element_rect(fill = "#F6F9FA", colour = NA),
+        plot.title = element_text(face = "bold", colour = pal$ink, margin = margin(b = 8)),
+        plot.margin = margin(8, 3, 3, 3))
+place_labels <- geom_label_repel(
+  data = places, aes(x, y, label = label),
+  size = 3.25, colour = pal$ink, fill = "white", seed = params$seed,
+  min.segment.length = 0, max.overlaps = Inf, box.padding = 0.35
+)
+base_map +
+  geom_segment(data = route_xy, aes(x, y, xend = xend, yend = yend),
+               colour = pal$teal, linewidth = 0.95) +
+  place_labels +
+  labs(title = "Before suspension")
+base_map +
+  geom_segment(data = link_xy(shared_links), aes(x, y, xend = xend, yend = yend),
+               colour = pal$teal, linewidth = 0.95) +
+  geom_segment(data = link_xy(lost_links), aes(x, y, xend = xend, yend = yend),
+               colour = "#AF4D3B", linewidth = 0.85, linetype = "dashed") +
+  geom_point(data = filter(nodes, id %in% closed_isolates), aes(x, y),
+             shape = 21, fill = "white", colour = "#A84E1D", size = 1.8, stroke = 0.65) +
+  place_labels +
+  labs(title = "After suspension")
+```
+
+</div>
+
+The maps draw straight lines between scheduled stops. The scenario measures
+reachability across the feed and assumes no replacement service. Estimating
+waiting times, walking connections, or passenger impacts would require additional data.
+
+Expand the code to see how shared links were retained and connectivity recalculated.
+
+```{r show-route-closure-method, ref.label="route-closure-method", eval=FALSE}
+```
+
 # Sensitivity check: does merging stop IDs change the result?
 
 Different bays or directions can have separate stop IDs. To see how this affects
